@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      Todo lo que hay acá está para que la grabación no se corte. Lo que graba y
+      lo que lo vigila corre en un proceso aparte (":grabadora"), separado de la
+      interfaz: si la interfaz o el WebView se caen, la grabación sigue. El mapa de qué
+      protege de qué está en README.md.
+    -->
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:screenOrientation="portrait"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <!--
+          Una pantalla invisible que dura un segundo. Android solo deja abrir el
+          micrófono a una app que está a la vista; cuando hay que retomar desde
+          atrás (después de reiniciar, o si el sistema mató la app), esta pantalla
+          la pone a la vista lo justo para arrancar el servicio y se cierra.
+          directBootAware: anda incluso antes de desbloquear el teléfono.
+        -->
+        <activity
+            android:name=".nucleo.Lanzador"
+            android:process=":grabadora"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:directBootAware="true"
+            android:showWhenLocked="true"
+            android:exported="false" />
+
+        <service
+            android:name=".nucleo.GrabadoraService"
+            android:process=":grabadora"
+            android:exported="false"
+            android:directBootAware="true"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mantiene vivo el grabador mientras Android no le deja abrir el micrófono (por ejemplo, recién encendido el teléfono) hasta que pueda retomar la grabación." />
+        </service>
+
+        <!-- Al encender el teléfono (antes y después de desbloquearlo) y al actualizar la app. -->
+        <receiver
+            android:name=".nucleo.Arranque"
+            android:process=":grabadora"
+            android:exported="true"
+            android:directBootAware="true">
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- El vigía: una alarma cada pocos minutos que revisa que se esté grabando. -->
+        <receiver
+            android:name=".nucleo.Vigia"
+            android:process=":grabadora"
+            android:exported="false"
+            android:directBootAware="true" />
+
+        <!-- El segundo vigía, por JobScheduler: sobrevive a reinicios por su cuenta. -->
+        <service
+            android:name=".nucleo.VigiaJob"
+            android:process=":grabadora"
+            android:exported="false"
+            android:directBootAware="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!--
+          El guardián (opcional): un servicio de accesibilidad que no lee nada.
+          Vive en el proceso de la interfaz, no en el del grabador: así, si
+          matan a uno, el otro sigue vivo para levantarlo.
+          Android lo mantiene siempre vivo y lo levanta solo al encender, así que
+          sirve de vigía permanente. De paso, es lo que deja oír el micrófono
+          durante una llamada.
+        -->
+        <service
+            android:name=".nucleo.Guardian"
+            android:exported="false"
+            android:label="@string/guardian_titulo"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/guardian" />
+        </service>
+
+        <!-- La puerta entre la interfaz y el proceso del grabador (ver Canal.java). -->
+        <provider
+            android:name=".nucleo.Canal"
+            android:authorities="${applicationId}.canal"
+            android:process=":grabadora"
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Para poder abrir la app de NoteX (Android 11+ esconde las demás apps si no se declaran). -->
+    <queries>
+        <package android:name="com.sota.ainotex" />
+    </queries>
+
+    <!-- Para subir grabaciones a NoteX. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Para abrir el micrófono de unos auriculares Bluetooth cuando se los elige. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+</manifest>

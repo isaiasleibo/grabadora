@@ -1,0 +1,18 @@
+{
+  "appId": "com.grabadora.app",
+  "appName": "Grabadora",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#101418"
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#00000000",
+      "overlaysWebView": true
+    }
+  }
+}
