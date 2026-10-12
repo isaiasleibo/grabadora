@@ -3,7 +3,7 @@
   "appName": "Grabadora",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#101418"
+    "backgroundColor": "#0e1215"
   },
   "server": {
     "androidScheme": "https"
@@ -13,6 +13,13 @@
       "style": "DARK",
       "backgroundColor": "#00000000",
       "overlaysWebView": true
+    },
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#0e1215",
+      "androidScaleType": "CENTER_CROP",
+      "splashFullScreen": false,
+      "splashImmersive": false
     }
   }
 }

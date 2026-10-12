@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { grabadora } from './lib/grabadora.js';
 import { claveDia, duracion, fechaHora, hora, peso, reloj, tituloDia } from './lib/formato.js';
 import { CuentaNotex, EtiquetaNotex, SeccionNotex } from './Notex.jsx';
@@ -118,10 +118,10 @@ export default function Grabaciones({ lista, onCambio, rep, control, abierta, se
                       key={it.k}
                       g={it.g}
                       abierta={abierta === it.g.id}
-                      onAbrir={() => setAbierta(abierta === it.g.id ? null : it.g.id)}
+                      setAbierta={setAbierta}
                       rep={rep.id === it.g.id ? rep : null}
                       control={control}
-                      onBorrar={() => setABorrar(it.g)}
+                      setABorrar={setABorrar}
                       avisar={avisar}
                       conectada={!!notex?.conectada}
                       onCambio={onCambio}
@@ -129,9 +129,10 @@ export default function Grabaciones({ lista, onCambio, rep, control, abierta, se
                   ) : (
                     <NotaAjena
                       key={it.k}
+                      k={it.k}
                       n={it.n}
                       abierta={abierta === it.k}
-                      onAbrir={() => setAbierta(abierta === it.k ? null : it.k)}
+                      setAbierta={setAbierta}
                       avisar={avisar}
                     />
                   )
@@ -146,8 +147,13 @@ export default function Grabaciones({ lista, onCambio, rep, control, abierta, se
   );
 }
 
+// Las filas van con memo y reciben solo cosas estables: mientras algo suena,
+// la posición cambia cuatro veces por segundo y sin esto se redibujaba la
+// lista entera cada vez, no solo la grabación que suena.
+
 /** Una nota de NoteX que no se grabó con esta app: se ve, y se abre en NoteX. */
-function NotaAjena({ n, abierta, onAbrir, avisar }) {
+const NotaAjena = memo(function NotaAjena({ k, n, abierta, setAbierta, avisar }) {
+  const onAbrir = () => setAbierta((a) => (a === k ? null : k));
   async function abrir() {
     try {
       const r = await grabadora.notexAbrirNota({ nota: n.nota });
@@ -181,9 +187,11 @@ function NotaAjena({ n, abierta, onAbrir, avisar }) {
       )}
     </li>
   );
-}
+});
 
-function Grabacion({ g, abierta, onAbrir, rep, control, onBorrar, avisar, conectada, onCambio }) {
+const Grabacion = memo(function Grabacion({ g, abierta, setAbierta, rep, control, setABorrar, avisar, conectada, onCambio }) {
+  const onAbrir = () => setAbierta((a) => (a === g.id ? null : g.id));
+  const onBorrar = () => setABorrar(g);
   const [detalle, setDetalle] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const cortes = g.eventos.filter((e) => e.tipo === 'retomada');
@@ -300,7 +308,7 @@ function Grabacion({ g, abierta, onAbrir, rep, control, onBorrar, avisar, conect
       )}
     </li>
   );
-}
+});
 
 /** La grabación entera en una sola línea de tiempo (el nativo encadena las partes). */
 function Reproductor({ g, rep, control }) {

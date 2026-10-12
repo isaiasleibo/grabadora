@@ -76,11 +76,14 @@ def mezcla(a, b, t):
 
 
 def png(lado, redondo):
+    """El ícono viejo (cuadrado, redondo) o, con redondo=None, solo el dibujo sin fondo."""
     k = 4  # sobremuestreo para bordes suaves
     s = lado * k
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    if redondo:
+    if redondo is None:
+        pass
+    elif redondo:
         d.ellipse((0, 0, s - 1, s - 1), fill=FONDO)
     else:
         d.rounded_rectangle((0, 0, s - 1, s - 1), radius=s * 0.2, fill=FONDO)
@@ -101,7 +104,26 @@ def png(lado, redondo):
     return img.resize((lado, lado), Image.LANCZOS)
 
 
+def splash():
+    """
+    La pantalla de arranque de los Android viejos: el logo en el medio del fondo.
+    Del tamaño de una pantalla, porque Android la estira para llenarla. (Desde
+    Android 12 la arma el sistema con el ícono y el color de styles.xml.)
+    """
+    for carpeta, k in {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}.items():
+        for orient, (w, h) in (("port", (480, 800)), ("land", (800, 480))):
+            px = (round(w * k), round(h * k))
+            img = Image.new("RGBA", px, FONDO)
+            lado = round(min(px) * 0.4)
+            img.alpha_composite(png(lado, None), ((px[0] - lado) // 2, (px[1] - lado) // 2))
+            img.save(RES / f"drawable-{orient}-{carpeta}" / "splash.png")
+    img = Image.new("RGBA", (480, 800), FONDO)
+    img.alpha_composite(png(192, None), ((480 - 192) // 2, (800 - 192) // 2))
+    img.save(RES / "drawable" / "splash.png")
+
+
 def main():
+    splash()
     vectores()
     for carpeta, lado in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
         dir_ = RES / f"mipmap-{carpeta}"

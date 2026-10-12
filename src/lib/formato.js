@@ -24,20 +24,29 @@ export function peso(bytes) {
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
-export function fechaHora(ms) {
-  const d = new Date(ms);
-  return `${d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('es-AR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })}`;
-}
+// Los formateadores se arman una sola vez: `toLocaleDateString` arma uno nuevo
+// en cada llamada (un cuarto de milisegundo en el teléfono), y con cien
+// grabaciones en la lista eso solo trababa el cambio de pestaña.
+const formato = (opciones) => new Intl.DateTimeFormat('es-AR', opciones);
+const F_HORA = formato({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const F_DIA_CORTO = formato({ day: 'numeric', month: 'short' });
+const F_SEMANA = formato({ weekday: 'long' });
+const F_FECHA = formato({ day: 'numeric', month: 'long' });
+const F_FECHA_ANIO = formato({ day: 'numeric', month: 'long', year: 'numeric' });
+const F_DIA_MES = formato({ day: 'numeric', month: 'numeric' });
 
-const H24 = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+export function fechaHora(ms) {
+  return `${F_DIA_CORTO.format(ms)}, ${F_HORA.format(ms)}`;
+}
 
 /** 16:17 */
 export function hora(ms) {
-  return new Date(ms).toLocaleTimeString('es-AR', H24);
+  return F_HORA.format(ms);
+}
+
+/** 9/10 */
+export function diaMes(ms) {
+  return F_DIA_MES.format(ms);
 }
 
 /** Clave del día (local) para agrupar: 2026-10-09. */
@@ -56,12 +65,8 @@ export function tituloDia(ms) {
   const d = new Date(ms);
   const hoy = new Date();
   const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
-  const semana = d.toLocaleDateString('es-AR', { weekday: 'long' });
-  const fecha = d.toLocaleDateString('es-AR', {
-    day: 'numeric',
-    month: 'long',
-    ...(d.getFullYear() !== hoy.getFullYear() ? { year: 'numeric' } : {}),
-  });
+  const semana = F_SEMANA.format(d);
+  const fecha = (d.getFullYear() !== hoy.getFullYear() ? F_FECHA_ANIO : F_FECHA).format(d);
   if (claveDia(ms) === claveDia(hoy.getTime())) return { principal: 'Hoy', secundario: `${semana} ${fecha}` };
   if (claveDia(ms) === claveDia(ayer.getTime())) return { principal: 'Ayer', secundario: `${semana} ${fecha}` };
   return { principal: mayuscula(semana), secundario: fecha };

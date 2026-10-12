@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { grabadora } from './lib/grabadora.js';
 import { reloj } from './lib/formato.js';
 import { tacto } from './lib/tacto.js';
@@ -6,7 +6,7 @@ import Blindaje, { itemsBlindaje, useManual } from './Blindaje.jsx';
 import Grabaciones, { Cartel, IconoPausa, IconoPlay } from './Grabaciones.jsx';
 import { useReproductor } from './lib/reproductor.js';
 import { usePull } from './lib/usePull.js';
-import { hora, tituloDia } from './lib/formato.js';
+import { diaMes, hora, tituloDia } from './lib/formato.js';
 import { EntradaEnVivo, PanelEntradas } from './Entradas.jsx';
 import Onda from './Onda.jsx';
 
@@ -75,10 +75,19 @@ export default function App() {
   const [error, setError] = useState(null);
   const [ocupado, setOcupado] = useState(false);
 
+  // Mientras graba se pregunta cada 150 ms, pero casi siempre solo cambian el
+  // volumen y las muestras (que van a la onda, sin pasar por React). La
+  // pantalla se vuelve a dibujar solo si cambió algo que se muestra.
+  const visto = useRef('');
   const leerEstado = useCallback(async () => {
     try {
       const e = await grabadora.estado({ desde: seq.current });
-      setEstado(e);
+      const { niveles, nivelSeq, nivel, mudoMs, ...lo } = e; // eslint-disable-line no-unused-vars
+      const k = JSON.stringify(lo);
+      if (k !== visto.current) {
+        visto.current = k;
+        setEstado(e);
+      }
       if (e.nivelSeq != null) seq.current = e.nivelSeq;
       if (e.activa && e.niveles?.length) cola.current.push(...e.niveles);
     } catch (e) {
@@ -87,7 +96,22 @@ export default function App() {
   }, []);
 
   const leerProtecciones = useCallback(() => grabadora.protecciones().then(setProtecciones).catch(() => {}), []);
-  const leerLista = useCallback(() => grabadora.lista().then(setLista).catch(() => {}), []);
+  // Si la lista vino igual que antes, se deja la misma: así las filas (con
+  // memo) no se vuelven a dibujar cada vez que se refresca.
+  const listaVista = useRef('');
+  const leerLista = useCallback(
+    () =>
+      grabadora
+        .lista()
+        .then((l) => {
+          const k = JSON.stringify(l);
+          if (k === listaVista.current) return;
+          listaVista.current = k;
+          setLista(l);
+        })
+        .catch(() => {}),
+    []
+  );
 
   // Al volver a la app (por ejemplo, de una pantalla de ajustes) se relee todo.
   useEffect(() => {
@@ -107,10 +131,14 @@ export default function App() {
     await grabadora.notexSincronizar().catch(() => {});
     await Promise.all([leerLista(), leerNotas()]);
   }, [leerLista, leerNotas]);
+  const sincronizada = useRef(0);
   useEffect(() => {
     if (!visible || seccion !== 'grabaciones') return;
     leerNotex();
     leerNotas(); // lo de la última vez, al instante; después lo fresco
+    // Ir y volver de pestaña no vuelve a pedirle todo a NoteX cada vez.
+    if (Date.now() - sincronizada.current < 30000) return;
+    sincronizada.current = Date.now();
     sincronizar();
   }, [visible, seccion, leerNotex, leerNotas, sincronizar]);
 
@@ -214,6 +242,17 @@ export default function App() {
     return Promise.all([leerEstado(), leerEntradas(), leerProtecciones()]);
   });
 
+  // Grabaciones, una vez abierta, queda armada (escondida) al cambiar de pestaña.
+  const [vioGrabaciones, setVioGrabaciones] = useState(seccion === 'grabaciones');
+  useEffect(() => {
+    if (seccion === 'grabaciones') setVioGrabaciones(true);
+  }, [seccion]);
+
+  const alCambiarNotex = useCallback(() => {
+    leerNotex();
+    sincronizar();
+  }, [leerNotex, sincronizar]);
+
   const conSonando = !!rep.id && !(seccion === 'grabaciones' && abierta === rep.id);
 
   return (
@@ -229,48 +268,49 @@ export default function App() {
         </svg>
       </div>
 
-      <main key={seccion} className="seccion" ref={contenido}>
+      <main className="seccion" ref={contenido}>
         {seccion === 'grabar' && (
-          <section className={`panel principal ${activa ? 'en-vivo' : ''}`}>
-            {estado == null ? (
-              <div className="cargando" />
-            ) : activa ? (
-              <Grabando estado={estado} cola={cola} onDetener={detener} ocupado={ocupado}>
-                <EntradaEnVivo info={entradas} estado={estado} onElegir={elegirEntrada} />
-              </Grabando>
-            ) : (
-              <Quieta onGrabar={grabar} ocupado={ocupado} />
-            )}
-            {error && <p className="error">{error}</p>}
-            {!activa && faltanClave > 0 && (
-              <button className="aviso-blindaje" onClick={() => irA('blindaje')}>
-                Faltan protecciones clave: la grabación podría cortarse. Revisalas en Blindaje →
-              </button>
-            )}
-          </section>
+          <div className="vista">
+            <section className={`panel principal ${activa ? 'en-vivo' : ''}`}>
+              {estado == null ? (
+                <div className="cargando" />
+              ) : activa ? (
+                <Grabando estado={estado} cola={cola} onDetener={detener} ocupado={ocupado}>
+                  <EntradaEnVivo info={entradas} estado={estado} onElegir={elegirEntrada} />
+                </Grabando>
+              ) : (
+                <Quieta onGrabar={grabar} ocupado={ocupado} />
+              )}
+              {error && <p className="error">{error}</p>}
+              {!activa && faltanClave > 0 && (
+                <button className="aviso-blindaje" onClick={() => irA('blindaje')}>
+                  Faltan protecciones clave: la grabación podría cortarse. Revisalas en Blindaje →
+                </button>
+              )}
+            </section>
+            {estado && !activa && <PanelEntradas info={entradas} estado={estado} onElegir={elegirEntrada} />}
+          </div>
         )}
-        {seccion === 'grabar' && estado && !activa && (
-          <PanelEntradas info={entradas} estado={estado} onElegir={elegirEntrada} />
-        )}
-        {seccion === 'grabaciones' && (
-          <Grabaciones
-            lista={lista}
-            onCambio={leerLista}
-            rep={rep}
-            control={control}
-            abierta={abierta}
-            setAbierta={setAbierta}
-            avisar={avisar}
-            notex={notex}
-            notas={notas}
-            onNotex={() => {
-              leerNotex();
-              sincronizar();
-            }}
-          />
+        {(seccion === 'grabaciones' || vioGrabaciones) && (
+          <div className="vista" hidden={seccion !== 'grabaciones'}>
+            <Grabaciones
+              lista={lista}
+              onCambio={leerLista}
+              rep={rep}
+              control={control}
+              abierta={abierta}
+              setAbierta={setAbierta}
+              avisar={avisar}
+              notex={notex}
+              notas={notas}
+              onNotex={alCambiarNotex}
+            />
+          </div>
         )}
         {seccion === 'blindaje' && (
-          <Blindaje protecciones={protecciones} manual={manual} marcar={marcar} onCambio={leerProtecciones} />
+          <div className="vista">
+            <Blindaje protecciones={protecciones} manual={manual} marcar={marcar} onCambio={leerProtecciones} />
+          </div>
         )}
       </main>
 
@@ -328,7 +368,7 @@ function Sonando({ rep, g, control, onIr }) {
  * La barra de abajo. Blindaje va en otro color: verde si está todo, ámbar si
  * falta algo, rojo si falta algo clave, con la cantidad en un globito.
  */
-function Navegacion({ seccion, irA, grabando, faltan, faltanClave }) {
+const Navegacion = memo(function Navegacion({ seccion, irA, grabando, faltan, faltanClave }) {
   const tonoBlindaje = faltanClave ? 'rojo' : faltan ? 'ambar' : 'verde';
   return (
     <nav className="navegacion" aria-label="Secciones">
@@ -366,7 +406,7 @@ function Navegacion({ seccion, irA, grabando, faltan, faltanClave }) {
       </button>
     </nav>
   );
-}
+});
 
 const IconoMic = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -420,9 +460,25 @@ function Quieta({ onGrabar, ocupado }) {
   );
 }
 
+/** El reloj de la grabación: se redibuja solo él, una vez por segundo. */
+function Reloj({ inicio }) {
+  const [, tic] = useState(0);
+  useEffect(() => {
+    let t;
+    const siguiente = () => {
+      // Justo cuando cambia el segundo, para que no salte de a dos.
+      t = setTimeout(() => {
+        tic((n) => n + 1);
+        siguiente();
+      }, 1000 - ((Date.now() - inicio) % 1000) + 5);
+    };
+    siguiente();
+    return () => clearTimeout(t);
+  }, [inicio]);
+  return <div className="reloj">{reloj(Date.now() - inicio)}</div>;
+}
+
 function Grabando({ estado, cola, onDetener, ocupado, children }) {
-  const transcurrido = Date.now() - estado.inicio;
-  const desde = new Date(estado.inicio);
   const problema = estado.problema || (!estado.grabando ? 'Retomando la grabación…' : null);
   return (
     <div className="grabando">
@@ -430,10 +486,9 @@ function Grabando({ estado, cola, onDetener, ocupado, children }) {
         <span className={`luz ${estado.grabando ? '' : 'apagada'}`} />
         {estado.grabando ? 'Grabando' : 'Retomando'}
       </div>
-      <div className="reloj">{reloj(transcurrido)}</div>
+      <Reloj inicio={estado.inicio} />
       <div className="desde">
-        desde el {desde.toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })} a las{' '}
-        {desde.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}
+        desde el {diaMes(estado.inicio)} a las {hora(estado.inicio)}
       </div>
       <Onda cola={cola} />
       {problema && <p className="aviso">{problema}</p>}

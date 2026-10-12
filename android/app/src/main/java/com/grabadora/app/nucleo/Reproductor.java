@@ -42,35 +42,54 @@ public final class Reproductor {
     /* ---------- duraciones exactas ---------- */
 
     // Contar los cuadros ADTS da la duración exacta (cada uno son 1024 muestras).
-    // Se recuerda por archivo y tamaño: solo se vuelve a contar la parte que crece.
-    private static final Map<String, Long> cache = new HashMap<>();
+    // Se recuerda por archivo hasta dónde se contó: la parte que está creciendo
+    // sigue desde ahí en vez de releerse entera. Tiene su propio candado para
+    // no frenar al reproductor mientras cuenta.
+    private static final Map<String, long[]> cache = new HashMap<>(); // ruta -> {bytes contados, cuadros}
 
-    public static synchronized long duracionMs(File f) {
-        String clave = f.getAbsolutePath() + ":" + f.length();
-        Long c = cache.get(clave);
-        if (c != null) return c;
+    public static long duracionMs(File f) {
+        String ruta = f.getAbsolutePath();
+        long largo = f.length();
+        long desde = 0;
         long cuadros = 0;
-        try (InputStream in = new BufferedInputStream(new FileInputStream(f), 256 * 1024)) {
+        synchronized (cache) {
+            long[] c = cache.get(ruta);
+            if (c != null && c[0] <= largo) {
+                if (c[0] == largo) return aMs(c[1]);
+                desde = c[0];
+                cuadros = c[1];
+            }
+        }
+        long pos = desde;
+        try (FileInputStream fin = new FileInputStream(f)) {
+            fin.getChannel().position(desde);
+            InputStream in = new BufferedInputStream(fin, 256 * 1024);
             byte[] h = new byte[7];
             while (leer(in, h) == 7) {
                 if ((h[0] & 0xFF) != 0xFF || (h[1] & 0xF0) != 0xF0) break; // no es una cabecera: fin útil
-                int largo = ((h[3] & 0x03) << 11) | ((h[4] & 0xFF) << 3) | ((h[5] & 0xE0) >> 5);
-                if (largo < 7) break;
-                long saltar = largo - 7;
+                int n = ((h[3] & 0x03) << 11) | ((h[4] & 0xFF) << 3) | ((h[5] & 0xE0) >> 5);
+                if (n < 7) break;
+                long saltar = n - 7;
                 while (saltar > 0) {
                     long s = in.skip(saltar);
                     if (s <= 0) break;
                     saltar -= s;
                 }
-                if (saltar > 0) break; // el último cuadro quedó cortado
+                if (saltar > 0) break; // el último cuadro quedó cortado: se cuenta la próxima
                 cuadros++;
+                pos += n;
             }
         } catch (Exception e) {
             Log.w(TAG, "duración", e);
         }
-        long ms = cuadros * 1024L * 1000L / GrabadoraService.FRECUENCIA;
-        cache.put(clave, ms);
-        return ms;
+        synchronized (cache) {
+            cache.put(ruta, new long[] { pos, cuadros });
+        }
+        return aMs(cuadros);
+    }
+
+    private static long aMs(long cuadros) {
+        return cuadros * 1024L * 1000L / GrabadoraService.FRECUENCIA;
     }
 
     private static int leer(InputStream in, byte[] b) throws Exception {

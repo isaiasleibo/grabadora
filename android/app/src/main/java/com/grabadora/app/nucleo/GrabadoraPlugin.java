@@ -40,6 +40,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * El puente con la app (src/lib/grabadora.js). Corre en el proceso de la
@@ -57,6 +59,24 @@ import java.util.Locale;
     }
 )
 public class GrabadoraPlugin extends Plugin {
+
+    /*
+     * Capacitor atiende todos los métodos del plugin en un solo hilo, de a uno.
+     * Lo que tarda (internet, leer o copiar audios) va acá aparte: si no, un
+     * botón cualquiera esperaba a que terminara, y la app parecía tildada.
+     */
+    private static final Object sincronizando = new Object();
+    private final ExecutorService fondo = Executors.newCachedThreadPool();
+
+    private void aparte(PluginCall call, Runnable r) {
+        fondo.execute(() -> {
+            try {
+                r.run();
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "Algo falló" : e.getMessage());
+            }
+        });
+    }
 
     /* ---------- permisos ---------- */
 
@@ -290,15 +310,17 @@ public class GrabadoraPlugin extends Plugin {
 
     @PluginMethod
     public void notexConectar(PluginCall call) {
-        try {
-            String nombre = Notex.conectar(getContext(), call.getString("key"));
-            JSObject r = new JSObject();
-            r.put("conectada", true);
-            r.put("cuenta", nombre);
-            call.resolve(r);
-        } catch (Exception e) {
-            call.reject(e.getMessage() == null ? "No se pudo conectar" : e.getMessage());
-        }
+        aparte(call, () -> {
+            try {
+                String nombre = Notex.conectar(getContext(), call.getString("key"));
+                JSObject r = new JSObject();
+                r.put("conectada", true);
+                r.put("cuenta", nombre);
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "No se pudo conectar" : e.getMessage());
+            }
+        });
     }
 
     @PluginMethod
@@ -309,22 +331,29 @@ public class GrabadoraPlugin extends Plugin {
 
     @PluginMethod
     public void notexSubir(PluginCall call) {
-        try {
-            Notex.subir(getContext(), call.getString("id", ""));
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(e.getMessage());
-        }
+        aparte(call, () -> {
+            try {
+                Notex.subir(getContext(), call.getString("id", ""));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
     }
 
     @PluginMethod
     public void notexSincronizar(PluginCall call) {
-        try {
-            Notex.sincronizar(getContext());
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(e.getMessage());
-        }
+        aparte(call, () -> {
+            // Una a la vez: si ya hay una andando, esta espera y trae lo fresco.
+            try {
+                synchronized (sincronizando) {
+                    Notex.sincronizar(getContext());
+                }
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
     }
 
     /**
@@ -334,54 +363,60 @@ public class GrabadoraPlugin extends Plugin {
      */
     @PluginMethod
     public void notexAbrir(PluginCall call) {
-        Context c = getContext();
-        String id = call.getString("id", "");
-        String l = Notex.enlace(c, id);
-        if (l == null) {
-            call.reject("Esa grabación no está en NoteX");
-            return;
-        }
-        boolean directo = Notex.compartida(c, id);
-        Intent i = directo ? null : c.getPackageManager().getLaunchIntentForPackage("com.sota.ainotex");
-        if (i == null) i = new Intent(Intent.ACTION_VIEW, Uri.parse(directo ? l : "https://notexapp.com/app"));
-        try {
-            c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            JSObject r = new JSObject();
-            r.put("directo", directo);
-            call.resolve(r);
-        } catch (Exception e) {
-            call.reject("No se pudo abrir NoteX");
-        }
+        aparte(call, () -> {
+            Context c = getContext();
+            String id = call.getString("id", "");
+            String l = Notex.enlace(c, id);
+            if (l == null) {
+                call.reject("Esa grabación no está en NoteX");
+                return;
+            }
+            boolean directo = Notex.compartida(c, id);
+            Intent i = directo ? null : c.getPackageManager().getLaunchIntentForPackage("com.sota.ainotex");
+            if (i == null) i = new Intent(Intent.ACTION_VIEW, Uri.parse(directo ? l : "https://notexapp.com/app"));
+            try {
+                c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                JSObject r = new JSObject();
+                r.put("directo", directo);
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject("No se pudo abrir NoteX");
+            }
+        });
     }
 
     /** Las notas de NoteX que no salieron de este teléfono (sin repetir las propias). */
     @PluginMethod
     public void notexNotas(PluginCall call) {
-        try {
-            JSObject r = new JSObject();
-            r.put("notas", new JSArray(Notex.notasAjenas(getContext()).toString()));
-            call.resolve(r);
-        } catch (Exception e) {
-            call.reject(e.getMessage());
-        }
+        aparte(call, () -> {
+            try {
+                JSObject r = new JSObject();
+                r.put("notas", new JSArray(Notex.notasAjenas(getContext()).toString()));
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
     }
 
     /** Abrir una nota de NoteX por su id: directo si está compartida, si no la app de NoteX. */
     @PluginMethod
     public void notexAbrirNota(PluginCall call) {
-        Context c = getContext();
-        String nota = call.getString("nota", "");
-        boolean directo = !nota.isEmpty() && Notex.notaCompartida(nota);
-        Intent i = directo ? null : c.getPackageManager().getLaunchIntentForPackage("com.sota.ainotex");
-        if (i == null) i = new Intent(Intent.ACTION_VIEW, Uri.parse(directo ? "https://notexapp.com/share/" + nota : "https://notexapp.com/app"));
-        try {
-            c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            JSObject r = new JSObject();
-            r.put("directo", directo);
-            call.resolve(r);
-        } catch (Exception e) {
-            call.reject("No se pudo abrir NoteX");
-        }
+        aparte(call, () -> {
+            Context c = getContext();
+            String nota = call.getString("nota", "");
+            boolean directo = !nota.isEmpty() && Notex.notaCompartida(nota);
+            Intent i = directo ? null : c.getPackageManager().getLaunchIntentForPackage("com.sota.ainotex");
+            if (i == null) i = new Intent(Intent.ACTION_VIEW, Uri.parse(directo ? "https://notexapp.com/share/" + nota : "https://notexapp.com/app"));
+            try {
+                c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                JSObject r = new JSObject();
+                r.put("directo", directo);
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject("No se pudo abrir NoteX");
+            }
+        });
     }
 
     @PluginMethod
@@ -445,87 +480,91 @@ public class GrabadoraPlugin extends Plugin {
 
     @PluginMethod
     public void lista(PluginCall call) {
-        Context c = getContext();
-        String enCurso = enCurso();
-        JSArray out = new JSArray();
-        File[] carpetas = Estado.raiz(c).listFiles(File::isDirectory);
-        if (carpetas != null) {
-            Arrays.sort(carpetas, (a, b) -> b.getName().compareTo(a.getName()));
-            for (File carpeta : carpetas) {
-                try {
-                    JSObject r = new JSObject();
-                    File metaF = new File(carpeta, "meta.json");
-                    JSONObject meta = metaF.exists() ? new JSONObject(Estado.leer(metaF)) : new JSONObject();
-                    r.put("id", carpeta.getName());
-                    r.put("inicio", meta.optLong("inicio", carpeta.lastModified()));
-                    r.put("fin", meta.has("fin") ? meta.optLong("fin") : null);
-                    r.put("enCurso", carpeta.getName().equals(enCurso));
-                    JSArray ps = new JSArray();
-                    long bytes = 0;
-                    long duracion = 0;
-                    for (File f : partes(carpeta)) {
-                        if (f.length() == 0) continue;
-                        JSObject p = new JSObject();
-                        p.put("nombre", f.getName());
-                        p.put("ruta", f.getAbsolutePath());
-                        p.put("bytes", f.length());
-                        long ms = Reproductor.duracionMs(f);
-                        p.put("duracionMs", ms);
-                        p.put("desdeMs", duracion);
-                        duracion += ms;
-                        bytes += f.length();
-                        ps.put(p);
-                    }
-                    r.put("partes", ps);
-                    r.put("bytes", bytes);
-                    r.put("duracionMs", duracion);
-                    JSArray evs = new JSArray();
-                    File evF = new File(carpeta, "eventos.jsonl");
-                    if (evF.exists()) {
-                        try (BufferedReader br = new BufferedReader(new FileReader(evF))) {
-                            String linea;
-                            while ((linea = br.readLine()) != null) {
-                                try {
-                                    evs.put(new JSONObject(linea));
-                                } catch (Exception rota) {
-                                    // una línea cortada por un apagón
+        aparte(call, () -> {
+            Context c = getContext();
+            String enCurso = enCurso();
+            JSArray out = new JSArray();
+            File[] carpetas = Estado.raiz(c).listFiles(File::isDirectory);
+            if (carpetas != null) {
+                Arrays.sort(carpetas, (a, b) -> b.getName().compareTo(a.getName()));
+                for (File carpeta : carpetas) {
+                    try {
+                        JSObject r = new JSObject();
+                        File metaF = new File(carpeta, "meta.json");
+                        JSONObject meta = metaF.exists() ? new JSONObject(Estado.leer(metaF)) : new JSONObject();
+                        r.put("id", carpeta.getName());
+                        r.put("inicio", meta.optLong("inicio", carpeta.lastModified()));
+                        r.put("fin", meta.has("fin") ? meta.optLong("fin") : null);
+                        r.put("enCurso", carpeta.getName().equals(enCurso));
+                        JSArray ps = new JSArray();
+                        long bytes = 0;
+                        long duracion = 0;
+                        for (File f : partes(carpeta)) {
+                            if (f.length() == 0) continue;
+                            JSObject p = new JSObject();
+                            p.put("nombre", f.getName());
+                            p.put("ruta", f.getAbsolutePath());
+                            p.put("bytes", f.length());
+                            long ms = Reproductor.duracionMs(f);
+                            p.put("duracionMs", ms);
+                            p.put("desdeMs", duracion);
+                            duracion += ms;
+                            bytes += f.length();
+                            ps.put(p);
+                        }
+                        r.put("partes", ps);
+                        r.put("bytes", bytes);
+                        r.put("duracionMs", duracion);
+                        JSArray evs = new JSArray();
+                        File evF = new File(carpeta, "eventos.jsonl");
+                        if (evF.exists()) {
+                            try (BufferedReader br = new BufferedReader(new FileReader(evF))) {
+                                String linea;
+                                while ((linea = br.readLine()) != null) {
+                                    try {
+                                        evs.put(new JSONObject(linea));
+                                    } catch (Exception rota) {
+                                        // una línea cortada por un apagón
+                                    }
                                 }
                             }
                         }
+                        r.put("eventos", evs);
+                        JSONObject nx = Notex.estado(c, carpeta.getName());
+                        if (nx != null) r.put("notex", new JSObject(nx.toString()));
+                        out.put(r);
+                    } catch (Exception e) {
+                        // una carpeta rota no frena a las demás
                     }
-                    r.put("eventos", evs);
-                    JSONObject nx = Notex.estado(c, carpeta.getName());
-                    if (nx != null) r.put("notex", new JSObject(nx.toString()));
-                    out.put(r);
-                } catch (Exception e) {
-                    // una carpeta rota no frena a las demás
                 }
             }
-        }
-        JSObject res = new JSObject();
-        res.put("grabaciones", out);
-        res.put("libreBytes", Estado.raiz(c).getParentFile().getUsableSpace());
-        call.resolve(res);
+            JSObject res = new JSObject();
+            res.put("grabaciones", out);
+            res.put("libreBytes", Estado.raiz(c).getParentFile().getUsableSpace());
+            call.resolve(res);
+        });
     }
 
     @PluginMethod
     public void borrar(PluginCall call) {
-        Context c = getContext();
-        String id = call.getString("id", "");
-        if (id.isEmpty() || id.contains("/") || id.contains("..")) {
-            call.reject("id inválido");
-            return;
-        }
-        if (id.equals(enCurso())) {
-            call.reject("No se puede borrar la grabación en curso");
-            return;
-        }
-        Reproductor.olvidar(id);
-        File carpeta = Estado.carpeta(c, id);
-        File[] hijos = carpeta.listFiles();
-        if (hijos != null) for (File f : hijos) f.delete();
-        carpeta.delete();
-        call.resolve();
+        aparte(call, () -> {
+            Context c = getContext();
+            String id = call.getString("id", "");
+            if (id.isEmpty() || id.contains("/") || id.contains("..")) {
+                call.reject("id inválido");
+                return;
+            }
+            if (id.equals(enCurso())) {
+                call.reject("No se puede borrar la grabación en curso");
+                return;
+            }
+            Reproductor.olvidar(id);
+            File carpeta = Estado.carpeta(c, id);
+            File[] hijos = carpeta.listFiles();
+            if (hijos != null) for (File f : hijos) f.delete();
+            carpeta.delete();
+            call.resolve();
+        });
     }
 
     /** Une las partes en un solo .aac (con ADTS alcanza con pegarlas). */
@@ -550,58 +589,62 @@ public class GrabadoraPlugin extends Plugin {
 
     @PluginMethod
     public void compartir(PluginCall call) {
-        Context c = getContext();
-        String id = call.getString("id", "");
-        try {
-            File dir = new File(c.getCacheDir(), "compartir");
-            File[] viejos = dir.listFiles();
-            if (viejos != null) for (File f : viejos) f.delete();
-            File f = unir(id, new File(dir, "grabacion-" + id + ".aac"));
-            Uri uri = FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", f);
-            Intent send = new Intent(Intent.ACTION_SEND)
-                .setType("audio/aac")
-                .putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            Intent chooser = Intent.createChooser(send, "Compartir grabación").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            c.startActivity(chooser);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("No se pudo compartir: " + e.getMessage());
-        }
+        aparte(call, () -> {
+            Context c = getContext();
+            String id = call.getString("id", "");
+            try {
+                File dir = new File(c.getCacheDir(), "compartir");
+                File[] viejos = dir.listFiles();
+                if (viejos != null) for (File f : viejos) f.delete();
+                File f = unir(id, new File(dir, "grabacion-" + id + ".aac"));
+                Uri uri = FileProvider.getUriForFile(c, c.getPackageName() + ".fileprovider", f);
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("audio/aac")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, "Compartir grabación").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(chooser);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("No se pudo compartir: " + e.getMessage());
+            }
+        });
     }
 
     /** Una copia en Música/Grabadora, donde la ven las demás apps y no se borra con la app. */
     @PluginMethod
     public void guardarEnMusica(PluginCall call) {
-        if (Build.VERSION.SDK_INT < 29) {
-            call.reject("Hace falta Android 10 o más nuevo");
-            return;
-        }
-        Context c = getContext();
-        String id = call.getString("id", "");
-        ContentResolver cr = c.getContentResolver();
-        ContentValues v = new ContentValues();
-        v.put(MediaStore.Audio.Media.DISPLAY_NAME, "grabacion-" + id + ".aac");
-        v.put(MediaStore.Audio.Media.MIME_TYPE, "audio/aac");
-        v.put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Grabadora");
-        v.put(MediaStore.Audio.Media.IS_PENDING, 1);
-        Uri uri = cr.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
-        if (uri == null) {
-            call.reject("No se pudo crear el archivo");
-            return;
-        }
-        try (OutputStream out = cr.openOutputStream(uri)) {
-            copiarPartes(Estado.carpeta(c, id), out);
-        } catch (Exception e) {
-            cr.delete(uri, null, null);
-            call.reject("No se pudo guardar: " + e.getMessage());
-            return;
-        }
-        v.clear();
-        v.put(MediaStore.Audio.Media.IS_PENDING, 0);
-        cr.update(uri, v, null, null);
-        JSObject r = new JSObject();
-        r.put("ruta", "Música/Grabadora/grabacion-" + id + ".aac");
-        call.resolve(r);
+        aparte(call, () -> {
+            if (Build.VERSION.SDK_INT < 29) {
+                call.reject("Hace falta Android 10 o más nuevo");
+                return;
+            }
+            Context c = getContext();
+            String id = call.getString("id", "");
+            ContentResolver cr = c.getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Audio.Media.DISPLAY_NAME, "grabacion-" + id + ".aac");
+            v.put(MediaStore.Audio.Media.MIME_TYPE, "audio/aac");
+            v.put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Grabadora");
+            v.put(MediaStore.Audio.Media.IS_PENDING, 1);
+            Uri uri = cr.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            if (uri == null) {
+                call.reject("No se pudo crear el archivo");
+                return;
+            }
+            try (OutputStream out = cr.openOutputStream(uri)) {
+                copiarPartes(Estado.carpeta(c, id), out);
+            } catch (Exception e) {
+                cr.delete(uri, null, null);
+                call.reject("No se pudo guardar: " + e.getMessage());
+                return;
+            }
+            v.clear();
+            v.put(MediaStore.Audio.Media.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+            JSObject r = new JSObject();
+            r.put("ruta", "Música/Grabadora/grabacion-" + id + ".aac");
+            call.resolve(r);
+        });
     }
 }

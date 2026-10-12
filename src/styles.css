@@ -82,13 +82,21 @@ button:disabled {
   letter-spacing: -0.01em;
 }
 
-main {
+main,
+.vista {
   display: grid;
   gap: 14px;
 }
 
-.seccion {
+/* Cada pestaña. Grabaciones queda armada al irse (solo se esconde): volver a
+   armar cien filas cada vez que se entraba era lo que más tardaba. Al
+   reaparecer, la animación de entrada arranca de nuevo sola. */
+.vista {
   animation: entrar 0.22s ease;
+}
+
+.vista[hidden] {
+  display: none;
 }
 
 @keyframes entrar {
@@ -363,7 +371,6 @@ main.seccion {
   border-radius: 50%;
   background: var(--rojo);
   box-shadow: 0 0 0 2px var(--bg);
-  animation: latir 1.6s ease-in-out infinite;
 }
 
 .aviso-blindaje {
@@ -439,7 +446,9 @@ h2 {
   border-radius: 50%;
   border: 1.5px solid rgba(255, 77, 79, 0.35);
   background: radial-gradient(circle, rgba(255, 77, 79, 0.1) 55%, rgba(255, 77, 79, 0) 72%);
-  animation: respirar 3.2s ease-in-out infinite;
+  /* Respira dos veces y se queda quieto: una animación infinita hace que el
+     teléfono dibuje 120 cuadros por segundo con la app sin tocar. */
+  animation: respirar 3.2s ease-in-out 2;
 }
 
 .boton-grabar .disco {
@@ -803,6 +812,14 @@ h2 {
   padding: 0 4px;
   color: var(--texto-2);
   font-size: 14px;
+}
+
+/* Los días que no están en pantalla no se calculan ni se pintan hasta que se
+   acercan: con cien grabaciones, mostrar la pestaña tardaba el doble. El
+   tamaño de reserva lo recuerda el navegador apenas cada día se dibuja una vez. */
+.panel.dia {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
 }
 
 .titulo-dia {
@@ -1582,7 +1599,7 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .luz,
   .punto-vivo,
-  .seccion,
+  .vista,
   .boton-grabar .aro,
   .modal,
   .cartel,
