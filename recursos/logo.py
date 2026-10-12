@@ -13,7 +13,7 @@ ROJO = "#FF4D4F"
 # Onda: (desplazamiento x, alto) en dp sobre el lienzo de 108 del ícono adaptativo.
 # ESCALA achica todo el dibujo: launchers como HyperOS recortan poco el ícono
 # adaptativo, y a tamaño completo el círculo llenaba todo el ícono.
-ESCALA = 0.86
+ESCALA = 0.82
 BARRAS = [(dx * ESCALA, h * ESCALA) for dx, h in [(-14, 12), (-7, 24), (0, 34), (7, 22), (14, 14)]]
 ANCHO_BARRA = 4.5 * ESCALA
 R_ANILLO = 36 * ESCALA
