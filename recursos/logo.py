@@ -3,6 +3,7 @@
 Diseño: fondo oscuro de la app, círculo rojo de "grabando" con un anillo tenue
 y una onda de sonido blanca adentro. Correr: python3 recursos/logo.py
 """
+import re
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -10,8 +11,13 @@ RES = Path(__file__).resolve().parent.parent / "android/app/src/main/res"
 FONDO = "#0E1215"
 ROJO = "#FF4D4F"
 # Onda: (desplazamiento x, alto) en dp sobre el lienzo de 108 del ícono adaptativo.
-BARRAS = [(-14, 12), (-7, 24), (0, 34), (7, 22), (14, 14)]
-ANCHO_BARRA = 4.5
+# ESCALA achica todo el dibujo: launchers como HyperOS recortan poco el ícono
+# adaptativo, y a tamaño completo el círculo llenaba todo el ícono.
+ESCALA = 0.72
+BARRAS = [(dx * ESCALA, h * ESCALA) for dx, h in [(-14, 12), (-7, 24), (0, 34), (7, 22), (14, 14)]]
+ANCHO_BARRA = 4.5 * ESCALA
+R_ANILLO = 36 * ESCALA
+R_CIRCULO = 30 * ESCALA
 C = 54
 
 
@@ -22,7 +28,8 @@ def vector(nombre, cuerpo, lado=108, tinte=None):
         '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
         f'    android:width="{lado}dp" android:height="{lado}dp"\n'
         f'    android:viewportWidth="{lado}" android:viewportHeight="{lado}"{t}>\n'
-        f"{cuerpo}</vector>\n"
+        + re.sub(r"\d+\.\d{3,}", lambda m: f"{float(m[0]):.2f}", cuerpo)
+        + "</vector>\n"
     )
 
 
@@ -46,19 +53,19 @@ def barras_xml(color, escala=1.0, cx=C, cy=C):
 
 def vectores():
     vector("ic_launcher_foreground.xml",
-           f'    <path android:pathData="{circulo(C, C, 36)}" android:strokeColor="{ROJO}"\n'
-           '        android:strokeAlpha="0.35" android:strokeWidth="2.5"/>\n'
-           f'    <path android:pathData="{circulo(C, C, 30)}" android:fillColor="{ROJO}"/>\n'
+           f'    <path android:pathData="{circulo(C, C, R_ANILLO)}" android:strokeColor="{ROJO}"\n'
+           f'        android:strokeAlpha="0.35" android:strokeWidth="{2.5 * ESCALA}"/>\n'
+           f'    <path android:pathData="{circulo(C, C, R_CIRCULO)}" android:fillColor="{ROJO}"/>\n'
            + barras_xml("#FFFFFF"))
     # Íconos temáticos (Android 13+): solo la silueta, el sistema la pinta.
     vector("ic_launcher_monochrome.xml",
-           f'    <path android:pathData="{circulo(C, C, 30)}" android:strokeColor="#FFFFFF" android:strokeWidth="4"/>\n'
+           f'    <path android:pathData="{circulo(C, C, R_CIRCULO)}" android:strokeColor="#FFFFFF" android:strokeWidth="{4 * ESCALA}"/>\n'
            + barras_xml("#FFFFFF"))
     # Notificación: 24dp, blanco puro (Android la tiñe).
     e = 24 / 66
     vector("ic_stat_grabando.xml",
            f'    <path android:pathData="{circulo(12, 12, 11)}" android:strokeColor="#FFFFFF" android:strokeWidth="2"/>\n'
-           + barras_xml("#FFFFFF", e * 1.05, 12, 12), lado=24)
+           + barras_xml("#FFFFFF", e * 1.05 / ESCALA, 12, 12), lado=24)
 
 
 def mezcla(a, b, t):
@@ -82,9 +89,9 @@ def png(lado, redondo):
     def p(v):
         return (v - 18) * u
 
-    anillo, r = 36, 30
+    anillo, r = R_ANILLO, R_CIRCULO
     d.ellipse((p(C - anillo), p(C - anillo), p(C + anillo), p(C + anillo)),
-              outline=mezcla(ROJO, FONDO, 0.35), width=round(2.5 * u))
+              outline=mezcla(ROJO, FONDO, 0.35), width=round(2.5 * ESCALA * u))
     d.ellipse((p(C - r), p(C - r), p(C + r), p(C + r)), fill=ROJO)
     w = ANCHO_BARRA * u
     for dx, h in BARRAS:
