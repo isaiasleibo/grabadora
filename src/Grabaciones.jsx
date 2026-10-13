@@ -11,6 +11,8 @@ const EVENTOS = {
   error: (e) => `Problema: ${e.detalle || 'desconocido'}`,
   fuente: (e) => `Cambió a ${e.detalle}`,
   entrada: (e) => `Entrada: ${e.detalle}`,
+  pausa: () => 'La pausaste',
+  reanudada: () => 'La reanudaste',
   fin: () => 'La detuviste',
 };
 

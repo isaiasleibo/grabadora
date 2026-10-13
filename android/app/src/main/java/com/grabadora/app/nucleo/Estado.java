@@ -72,14 +72,50 @@ public final class Estado {
             .putLong("inicio", ahora)
             .putLong("latido", ahora)
             .putBoolean("sinEmpezar", true)
+            .putBoolean("pausada", false)
+            .putLong("pausadoMs", 0)
             .commit();
         return id;
+    }
+
+    /* ---------- la pausa ---------- */
+
+    /**
+     * En pausa el servicio sigue vivo y con el micrófono abierto (así todo el
+     * blindaje sigue andando y reanudar es instantáneo), pero no se escribe nada.
+     * Solo se pausa y se reanuda desde la app.
+     */
+    public static boolean pausada(Context c) {
+        return p(c).getBoolean("pausada", false);
+    }
+
+    /** Desde cuándo está en pausa (hora de reloj, en ms), o 0. */
+    public static long pausaDesde(Context c) {
+        return pausada(c) ? p(c).getLong("pausaDesde", 0) : 0;
+    }
+
+    /** Cuánto estuvo en pausa en total, sin contar la pausa en curso. */
+    public static long pausadoMs(Context c) {
+        return p(c).getLong("pausadoMs", 0);
+    }
+
+    static void pausar(Context c) {
+        if (!activa(c) || pausada(c)) return;
+        p(c).edit().putBoolean("pausada", true).putLong("pausaDesde", System.currentTimeMillis()).commit();
+        evento(c, id(c), "pausa", null, 0);
+    }
+
+    static void reanudar(Context c) {
+        if (!pausada(c)) return;
+        long duro = Math.max(0, System.currentTimeMillis() - pausaDesde(c));
+        p(c).edit().putBoolean("pausada", false).putLong("pausadoMs", pausadoMs(c) + duro).commit();
+        evento(c, id(c), "reanudada", null, 0);
     }
 
     /** Solo desde el botón de detener. */
     public static void terminar(Context c) {
         String id = id(c);
-        p(c).edit().putBoolean("activa", false).commit();
+        p(c).edit().putBoolean("activa", false).putBoolean("pausada", false).commit();
         if (id == null) return;
         try {
             File f = new File(carpeta(c, id), "meta.json");

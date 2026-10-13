@@ -14,6 +14,8 @@ const Nativa = registerPlugin('Grabadora');
 const simulacro = (() => {
   let activa = false;
   let inicio = 0;
+  let pausaDesde = 0;
+  let pausadoMs = 0;
   let elegida = '15:bottom';
   const ENTRADAS = [
     { clave: '15:bottom', nombre: 'Micrófono del teléfono (abajo)', tipo: 15, bluetooth: false },
@@ -36,11 +38,14 @@ const simulacro = (() => {
   };
   return {
     requestPermissions: async () => ({ microfono: true }),
-    iniciar: async () => ((activa = true), (inicio = Date.now()), simulacro.estado()),
-    detener: async () => ((activa = false), simulacro.estado()),
+    iniciar: async () => ((activa = true), (inicio = Date.now()), (pausaDesde = 0), (pausadoMs = 0), simulacro.estado()),
+    pausar: async () => (activa && !pausaDesde && (pausaDesde = Date.now()), simulacro.estado()),
+    reanudar: async () => (pausaDesde && ((pausadoMs += Date.now() - pausaDesde), (pausaDesde = 0)), simulacro.estado()),
+    detener: async () => ((activa = false), (pausaDesde = 0), simulacro.estado()),
     estado: async ({ desde } = {}) => ({
       ...(desde != null ? simNiveles(desde) : {}),
       activa, grabando: activa, id: activa ? 'demo' : null, inicio,
+      pausada: activa && !!pausaDesde, pausaDesde: activa ? pausaDesde : 0, pausadoMs: activa ? pausadoMs : 0,
       nivel: activa ? Math.random() * 0.2 : 0, mudoMs: 0, problema: null,
       elegida, elegidaDisponible: true,
       entradaClave: activa ? ruta().clave : null, entradaNombre: activa ? ruta().nombre : null,

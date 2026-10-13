@@ -357,6 +357,10 @@ main.seccion {
   box-shadow: 0 0 0 2px var(--bg);
 }
 
+.punto-vivo.en-pausa {
+  background: var(--ambar);
+}
+
 .ambar .globo {
   background: var(--ambar);
   color: #2a1a00;
@@ -541,6 +545,45 @@ h2 {
   background: var(--ambar);
 }
 
+.luz.pausa {
+  background: var(--ambar);
+  animation: none;
+}
+
+.en-pausa .rotulo {
+  color: var(--ambar);
+}
+
+.reloj.quieto {
+  color: var(--tenue);
+}
+
+.boton-pausa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  width: 100%;
+  min-height: 54px;
+  border-radius: 14px;
+  background: var(--panel-2);
+  border: 1px solid var(--borde);
+  color: var(--texto-2);
+  font-weight: 600;
+}
+
+.boton-pausa svg {
+  width: 20px;
+  height: 20px;
+}
+
+.boton-pausa.reanudar {
+  background: var(--ambar-suave);
+  border-color: transparent;
+  color: var(--ambar);
+}
+
 @keyframes latir {
   0%,
   100% {
@@ -589,7 +632,7 @@ h2 {
 .boton-detener {
   position: relative;
   overflow: hidden;
-  margin-top: 16px;
+  margin-top: 10px;
   width: 100%;
   min-height: 54px;
   border-radius: 14px;

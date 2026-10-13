@@ -62,6 +62,13 @@ public class Canal extends ContentProvider {
                 esperar(false, 10_000);
                 break;
             }
+            case "pausar":
+                // Solo desde la app: la notificación no tiene botones.
+                if (Estado.activa(c)) GrabadoraService.pausar(c, true);
+                break;
+            case "reanudar":
+                GrabadoraService.pausar(c, false);
+                break;
             case "elegirEntrada":
                 // Queda guardada para las próximas, y si está grabando cambia ya.
                 Estado.entrada(c, arg);
@@ -122,6 +129,9 @@ public class Canal extends ContentProvider {
         b.putBoolean("grabando", activa && GrabadoraService.vivo());
         b.putString("id", activa ? Estado.id(c) : null);
         b.putLong("inicio", activa ? Estado.inicio(c) : 0);
+        b.putBoolean("pausada", activa && Estado.pausada(c));
+        b.putLong("pausaDesde", activa ? Estado.pausaDesde(c) : 0);
+        b.putLong("pausadoMs", activa ? Estado.pausadoMs(c) : 0);
         b.putFloat("nivel", GrabadoraService.corriendo ? GrabadoraService.nivel : 0f);
         b.putLong("mudoMs", GrabadoraService.mudoMs());
         b.putString("problema", GrabadoraService.problema);

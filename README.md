@@ -34,6 +34,13 @@ La única forma de que la app deje de grabar es el botón **Mantené apretado
 para detener**, que pone `activa = false`. Mientras siga en `true`, todos los
 mecanismos de abajo trabajan para que vuelva a grabar.
 
+**Pausar / Reanudar** se hace solo desde la app (la notificación no tiene
+botones). En pausa el servicio sigue vivo con el micrófono abierto, así que el
+blindaje sigue andando y reanudar es instantáneo, pero no se escribe nada. La
+pausa se guarda en `Estado` (sobrevive a que Android mate el proceso), la
+notificación pasa a decir **"Grabación en pausa"** y el reloj no cuenta el
+tiempo pausado.
+
 ## Qué la protege de qué
 
 | Qué puede pasar | Qué hace la app |

@@ -76,6 +76,7 @@ public final class Avisos {
     }
 
     static Notification grabando(Context c, String problema) {
+        if (Estado.pausada(c)) return enPausa(c, problema);
         long inicio = Estado.inicio(c);
         String desde = new SimpleDateFormat("d/M HH:mm", Locale.US).format(new Date(inicio));
         String texto = problema != null ? problema : "Desde el " + desde + ". Sigue hasta que la detengas en la app.";
@@ -84,9 +85,32 @@ public final class Avisos {
             .setContentTitle(problema != null ? "Grabando · atención" : "Grabando")
             .setContentText(texto)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(texto))
-            .setWhen(inicio)
+            // El cronómetro cuenta lo grabado: las pausas no suman.
+            .setWhen(inicio + Estado.pausadoMs(c))
             .setShowWhen(true)
             .setUsesChronometer(true)
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(abrirApp(c))
+            .setDeleteIntent(alDescartar(c))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build();
+    }
+
+    /** La misma notificación fija, mientras la grabación está en pausa. Sin botones: se reanuda en la app. */
+    private static Notification enPausa(Context c, String problema) {
+        String desde = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(Estado.pausaDesde(c)));
+        String texto = problema != null ? problema : "En pausa desde las " + desde + ". Reanudala desde la app.";
+        return new NotificationCompat.Builder(c, CANAL_GRABANDO)
+            .setSmallIcon(R.drawable.ic_stat_pausa)
+            .setContentTitle(problema != null ? "Grabación en pausa · atención" : "Grabación en pausa")
+            .setContentText(texto)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(texto))
+            .setShowWhen(false)
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)

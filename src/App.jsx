@@ -89,7 +89,7 @@ export default function App() {
         setEstado(e);
       }
       if (e.nivelSeq != null) seq.current = e.nivelSeq;
-      if (e.activa && e.niveles?.length) cola.current.push(...e.niveles);
+      if (e.activa && !e.pausada && e.niveles?.length) cola.current.push(...e.niveles);
     } catch (e) {
       setError(String(e.message || e));
     }
@@ -216,6 +216,19 @@ export default function App() {
     }
   }
 
+  // Pausar y reanudar: solo desde acá (la notificación no tiene botones).
+  async function pausar(enPausa) {
+    setOcupado(true);
+    try {
+      setEstado(await (enPausa ? grabadora.pausar() : grabadora.reanudar()));
+      tacto.toque();
+    } catch (e) {
+      setError(String(e.message || e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   async function detener() {
     setOcupado(true);
     try {
@@ -275,7 +288,7 @@ export default function App() {
               {estado == null ? (
                 <div className="cargando" />
               ) : activa ? (
-                <Grabando estado={estado} cola={cola} onDetener={detener} ocupado={ocupado}>
+                <Grabando estado={estado} cola={cola} onPausar={pausar} onDetener={detener} ocupado={ocupado}>
                   <EntradaEnVivo info={entradas} estado={estado} onElegir={elegirEntrada} />
                 </Grabando>
               ) : (
@@ -328,7 +341,7 @@ export default function App() {
       )}
       {cartel && <Cartel key={cartel.n} {...cartel} onFin={() => setCartel(null)} />}
 
-      <Navegacion seccion={seccion} irA={irA} grabando={activa} faltan={faltan} faltanClave={faltanClave} />
+      <Navegacion seccion={seccion} irA={irA} grabando={activa} pausada={!!estado?.pausada} faltan={faltan} faltanClave={faltanClave} />
     </div>
   );
 }
@@ -368,14 +381,14 @@ function Sonando({ rep, g, control, onIr }) {
  * La barra de abajo. Blindaje va en otro color: verde si está todo, ámbar si
  * falta algo, rojo si falta algo clave, con la cantidad en un globito.
  */
-const Navegacion = memo(function Navegacion({ seccion, irA, grabando, faltan, faltanClave }) {
+const Navegacion = memo(function Navegacion({ seccion, irA, grabando, pausada, faltan, faltanClave }) {
   const tonoBlindaje = faltanClave ? 'rojo' : faltan ? 'ambar' : 'verde';
   return (
     <nav className="navegacion" aria-label="Secciones">
       <button className={seccion === 'grabar' ? 'activa' : ''} onClick={() => irA('grabar')} aria-current={seccion === 'grabar'}>
         <span className="icono">
           <IconoMic />
-          {grabando && <span className="punto-vivo" aria-label="grabando" />}
+          {grabando && <span className={`punto-vivo ${pausada ? 'en-pausa' : ''}`} aria-label={pausada ? 'en pausa' : 'grabando'} />}
         </span>
         Grabar
       </button>
@@ -460,39 +473,49 @@ function Quieta({ onGrabar, ocupado }) {
   );
 }
 
-/** El reloj de la grabación: se redibuja solo él, una vez por segundo. */
-function Reloj({ inicio }) {
+/**
+ * El reloj de la grabación: cuenta lo grabado (las pausas no suman) y se
+ * redibuja solo él, una vez por segundo. En pausa queda quieto.
+ */
+function Reloj({ inicio, pausadoMs = 0, pausaDesde = 0 }) {
   const [, tic] = useState(0);
+  const base = inicio + pausadoMs;
   useEffect(() => {
+    if (pausaDesde) return;
     let t;
     const siguiente = () => {
       // Justo cuando cambia el segundo, para que no salte de a dos.
       t = setTimeout(() => {
         tic((n) => n + 1);
         siguiente();
-      }, 1000 - ((Date.now() - inicio) % 1000) + 5);
+      }, 1000 - ((Date.now() - base) % 1000) + 5);
     };
     siguiente();
     return () => clearTimeout(t);
-  }, [inicio]);
-  return <div className="reloj">{reloj(Date.now() - inicio)}</div>;
+  }, [base, pausaDesde]);
+  return <div className={`reloj ${pausaDesde ? 'quieto' : ''}`}>{reloj((pausaDesde || Date.now()) - base)}</div>;
 }
 
-function Grabando({ estado, cola, onDetener, ocupado, children }) {
+function Grabando({ estado, cola, onPausar, onDetener, ocupado, children }) {
+  const pausada = !!estado.pausada;
   const problema = estado.problema || (!estado.grabando ? 'Retomando la grabación…' : null);
   return (
-    <div className="grabando">
+    <div className={`grabando ${pausada ? 'en-pausa' : ''}`}>
       <div className="rotulo">
-        <span className={`luz ${estado.grabando ? '' : 'apagada'}`} />
-        {estado.grabando ? 'Grabando' : 'Retomando'}
+        <span className={`luz ${pausada ? 'pausa' : estado.grabando ? '' : 'apagada'}`} />
+        {pausada ? 'En pausa' : estado.grabando ? 'Grabando' : 'Retomando'}
       </div>
-      <Reloj inicio={estado.inicio} />
+      <Reloj inicio={estado.inicio} pausadoMs={estado.pausadoMs} pausaDesde={pausada ? estado.pausaDesde : 0} />
       <div className="desde">
         desde el {diaMes(estado.inicio)} a las {hora(estado.inicio)}
       </div>
       <Onda cola={cola} />
       {problema && <p className="aviso">{problema}</p>}
       {children}
+      <button className={`boton-pausa ${pausada ? 'reanudar' : ''}`} onClick={() => onPausar(!pausada)} disabled={ocupado}>
+        {pausada ? <IconoPlay /> : <IconoPausa />}
+        {pausada ? 'Reanudar' : 'Pausar'}
+      </button>
       <BotonMantener onListo={onDetener} disabled={ocupado} />
     </div>
   );

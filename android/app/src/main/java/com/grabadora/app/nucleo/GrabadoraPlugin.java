@@ -47,7 +47,7 @@ import java.util.concurrent.Executors;
  * El puente con la app (src/lib/grabadora.js). Corre en el proceso de la
  * interfaz; lo que toca la grabación va por Canal al proceso del grabador.
  *
- * Grabar: iniciar, detener, estado.
+ * Grabar: iniciar, pausar, reanudar, detener, estado.
  * Blindaje: protecciones (qué está prendido) y abrir (la pantalla de ajustes de cada una).
  * Archivos: lista, borrar, compartir, guardarEnMusica.
  */
@@ -114,6 +114,16 @@ public class GrabadoraPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void pausar(PluginCall call) {
+        call.resolve(aJS(Canal.llamar(getContext(), "pausar")));
+    }
+
+    @PluginMethod
+    public void reanudar(PluginCall call) {
+        call.resolve(aJS(Canal.llamar(getContext(), "reanudar")));
+    }
+
+    @PluginMethod
     public void estado(PluginCall call) {
         // Con `desde`, trae también las muestras de volumen nuevas (para la onda).
         Object desde = call.getData().opt("desde");
@@ -141,6 +151,9 @@ public class GrabadoraPlugin extends Plugin {
         r.put("grabando", b.getBoolean("grabando"));
         r.put("id", b.getString("id"));
         r.put("inicio", b.getLong("inicio"));
+        r.put("pausada", b.getBoolean("pausada"));
+        r.put("pausaDesde", b.getLong("pausaDesde"));
+        r.put("pausadoMs", b.getLong("pausadoMs"));
         r.put("nivel", b.getFloat("nivel"));
         r.put("mudoMs", b.getLong("mudoMs"));
         r.put("problema", b.getString("problema"));

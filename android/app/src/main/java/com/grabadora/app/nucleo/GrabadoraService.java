@@ -74,6 +74,8 @@ public class GrabadoraService extends Service {
     public static volatile long latido = 0;
     public static volatile float nivel = 0f;
     public static volatile String problema = null;
+    /** En pausa: el motor sigue leyendo el micrófono pero no escribe. La lleva Estado; esto es la copia rápida. */
+    public static volatile boolean pausada = false;
 
     // La entrada de audio por la que está grabando de verdad (lo que dice Android).
     public static volatile String entradaClave = null;
@@ -91,6 +93,14 @@ public class GrabadoraService extends Service {
     /** Grabando de verdad: el hilo está vivo y dio señales hace poco. */
     public static boolean vivo() {
         return corriendo && conMicrofono && SystemClock.elapsedRealtime() - latido < 60_000;
+    }
+
+    /** Pausar o reanudar (solo desde la app, vía Canal). Cambia la notificación en el acto. */
+    static void pausar(Context c, boolean enPausa) {
+        if (enPausa) Estado.pausar(c);
+        else Estado.reanudar(c);
+        pausada = Estado.pausada(c);
+        if (corriendo) renotificar(c);
     }
 
     /** Vuelve a publicar la notificación de "grabando" (por ejemplo, si la deslizaron). */
@@ -231,6 +241,7 @@ public class GrabadoraService extends Service {
         detener = false;
         reiniciarTramo = false;
         corriendo = true;
+        pausada = Estado.pausada(this);
         latido = SystemClock.elapsedRealtime();
         ultimoSonido = latido;
 
@@ -280,7 +291,7 @@ public class GrabadoraService extends Service {
                 p = "El micrófono no responde; reintentando.";
                 reiniciarTramo = true;
                 if (hilo != null) hilo.interrupt();
-            } else if (mudoMs() > 15_000) {
+            } else if (mudoMs() > 15_000 && !pausada) {
                 p = "El micrófono entrega silencio total (¿llamada, otra app o el bloqueo de micrófono?). Sigue intentando.";
                 if (!micDesdeFrente) Avisos.alertaRetomar(GrabadoraService.this);
             }
@@ -377,6 +388,7 @@ public class GrabadoraService extends Service {
             long muestras = 0;
             byte[] pcm = new byte[2048];
             byte[] cuadro = new byte[4096];
+            boolean enPausa = false;
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             boolean finEnviado = false;
             int esperasFin = 0;
@@ -387,7 +399,20 @@ public class GrabadoraService extends Service {
                     int n = rec.read(pcm, 0, pcm.length);
                     if (n < 0) throw new IllegalStateException("el micrófono dejó de responder (" + n + ")");
                     latido = SystemClock.elapsedRealtime();
-                    if (n > 0) {
+                    if (pausada != enPausa) {
+                        enPausa = pausada;
+                        if (enPausa) {
+                            // Lo grabado hasta acá, al disco ya.
+                            out.flush();
+                            fos.getFD().sync();
+                            nivel = 0f;
+                        }
+                    }
+                    if (enPausa) {
+                        // En pausa el micrófono se lee (si no, se llena y se traba) pero
+                        // se descarta. Tampoco cuenta como silencio sospechoso.
+                        ultimoSonido = latido;
+                    } else if (n > 0) {
                         medir(pcm, n);
                         int entrada = codec.dequeueInputBuffer(20_000);
                         if (entrada >= 0) {
@@ -450,7 +475,7 @@ public class GrabadoraService extends Service {
                     fos.getFD().sync();
                     ultimoSync = ahora;
                 }
-                if (ahora - inicioParte > PARTE_MS) {
+                if (ahora - inicioParte > PARTE_MS && !enPausa) {
                     out.flush();
                     fos.getFD().sync();
                     out.close();
