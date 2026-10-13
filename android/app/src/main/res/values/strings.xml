@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Grabadora</string>
     <string name="title_activity_main">Grabadora</string>
-    <string name="package_name">com.grabadora.app</string>
-    <string name="custom_url_scheme">com.grabadora.app</string>
+    <string name="package_name">com.grabadora.grabadora</string>
+    <string name="custom_url_scheme">com.grabadora.grabadora</string>
     <string name="guardian_titulo">Guardián de la Grabadora</string>
     <string name="guardian_descripcion">Mantiene viva la grabación: si Android la frena, la retoma. Deja grabar también durante las llamadas. No lee la pantalla ni lo que escribís.</string>
 </resources>
