@@ -1,101 +1,136 @@
 import { useState } from 'react';
 import { grabadora } from './lib/grabadora.js';
 import { duracion, fechaHora } from './lib/formato.js';
+import { Alerta, Fila, Grupo, Hoja } from './ui.jsx';
+import { IconoNota, IconoTelefono } from './Iconos.jsx';
 
-/** Arriba de Grabaciones: conectar la cuenta de NoteX con la API key, o ver con cuál está. */
-export function CuentaNotex({ cuenta, onCambio, avisar }) {
+/**
+ * NoteX es opcional. Se conecta desde Ajustes, y mientras no esté conectado no
+ * aparece en ningún otro lado: ni filtros, ni etiquetas, ni consultas.
+ */
+
+/** La hoja de Ajustes: conectar con la API key, o ver con qué cuenta está. */
+export function HojaNotex({ cuenta, onCambio, avisar, onCerrar }) {
   const [key, setKey] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [abierta, setAbierta] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
 
-  async function conectar() {
+  async function conectar(e) {
+    e.preventDefault();
+    if (ocupado || !key.trim()) return;
     setOcupado(true);
     try {
       const r = await grabadora.notexConectar({ key });
       setKey('');
       avisar('bien', `NoteX conectado: ${r.cuenta}`);
-      onCambio();
-    } catch (e) {
-      avisar('mal', String(e.message || e));
+      await onCambio();
+    } catch (err) {
+      avisar('mal', String(err.message || err));
     } finally {
       setOcupado(false);
     }
   }
 
-  if (!cuenta) return null;
-  if (cuenta.conectada) {
-    return (
-      <div className="cuenta-notex">
-        <span className="marca-notex">NoteX</span>
-        <span className="quien">{cuenta.cuenta}</span>
-        <button
-          className="enlace"
-          onClick={async () => {
-            await grabadora.notexDesconectar();
-            onCambio();
-          }}
-        >
-          Desconectar
-        </button>
-      </div>
-    );
+  async function desconectar() {
+    setSaliendo(false);
+    try {
+      await grabadora.notexDesconectar();
+      await onCambio();
+      avisar('bien', 'NoteX desconectado');
+    } catch (err) {
+      avisar('mal', String(err.message || err));
+    }
   }
+
   return (
-    <section className="panel notex-conectar">
-      <button className="fila" onClick={() => setAbierta(!abierta)} aria-expanded={abierta}>
-        <span className="marca-notex">NoteX</span>
-        <span className="nombre">Conectar para subir grabaciones</span>
-        <span className={`flecha ${abierta ? 'arriba' : ''}`} aria-hidden="true" />
-      </button>
-      {abierta && (
-        <div className="detalle">
-          <p>
-            Pegá tu API key de NoteX (empieza con <code>ntx_live_</code>). Se guarda solo en este teléfono. Con ella la app
-            puede subir grabaciones y leer los nombres de tus notas.
-          </p>
+    <Hoja titulo="NoteX" onCerrar={onCerrar}>
+      <div className="portada">
+        <span className="cuadradito grande" style={{ background: 'var(--violeta)' }}>
+          <IconoNota />
+        </span>
+        <h3>{cuenta ? 'Conectado' : 'Conectá NoteX'}</h3>
+        <p>
+          {cuenta
+            ? 'Desde cada grabación podés subirla para que NoteX la transcriba y la resuma. Tus notas aparecen en Grabaciones.'
+            : 'Es opcional. Transcribe y resume las grabaciones que vos elijas, y muestra tus notas junto a ellas.'}
+        </p>
+      </div>
+      {cuenta ? (
+        <>
+          <Grupo>
+            <Fila nombre="Cuenta" valor={cuenta.cuenta} />
+          </Grupo>
+          <Grupo pie="Las grabaciones quedan en el teléfono y las notas, en NoteX.">
+            <Fila nombre="Desconectar" tono="peligro centrada" onClick={() => setSaliendo(true)} />
+          </Grupo>
+        </>
+      ) : (
+        <form onSubmit={conectar}>
           <input
             className="campo"
             type="password"
             autoComplete="off"
-            placeholder="ntx_live_…"
+            autoCapitalize="off"
+            spellCheck="false"
+            aria-label="API key de NoteX"
+            placeholder="API key (ntx_live_…)"
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
-          <div className="acciones">
-            <button className="boton" onClick={conectar} disabled={ocupado || !key.trim()}>
-              {ocupado ? 'Probando…' : 'Conectar'}
-            </button>
-          </div>
-        </div>
+          <p className="pie-grupo">Se guarda solo en este teléfono.</p>
+          <button className="boton lleno" disabled={ocupado || !key.trim()}>
+            {ocupado ? 'Probando…' : 'Conectar'}
+          </button>
+        </form>
       )}
-    </section>
+      {saliendo && (
+        <Alerta
+          titulo="¿Desconectar NoteX?"
+          texto="Para volver a usarlo vas a tener que pegar la API key de nuevo."
+          accion="Desconectar"
+          peligro
+          onSi={desconectar}
+          onNo={() => setSaliendo(false)}
+        />
+      )}
+    </Hoja>
   );
 }
 
-/** El estado en NoteX en la fila de la grabación (cerrada). */
-export function EtiquetaNotex({ nx }) {
-  if (!nx) return null;
-  const t = {
-    preparando: 'NoteX: preparando…',
-    subiendo: `NoteX: subiendo ${Math.round((nx.progreso || 0) * 100)}%`,
-    procesando: 'NoteX: procesando…',
-    listo: 'En NoteX',
-    error: 'NoteX: error',
-    borrada: 'Ya no está en NoteX',
-  }[nx.estado];
-  return t ? <span className={`etiqueta-notex ${nx.estado}`}>{t}</span> : null;
+/** Dónde está una grabación: 'telefono', o 'ambos' si además NoteX ya la tiene. */
+export const origenDe = (g) => (['listo', 'procesando'].includes(g.notex?.estado) ? 'ambos' : 'telefono');
+
+const ORIGENES = { telefono: 'Teléfono', ambos: 'Teléfono y NoteX', notex: 'Solo en NoteX' };
+
+/** El renglón que dice dónde está; si se está subiendo o falló, dice eso. */
+export function Origen({ de, nx }) {
+  const aviso = {
+    preparando: ['subiendo', 'Preparando…'],
+    subiendo: ['subiendo', `Subiendo ${Math.round((nx?.progreso || 0) * 100)}%`],
+    procesando: ['ambos', 'NoteX procesando'],
+    error: ['fallo', 'No se subió'],
+  }[nx?.estado];
+  const [clase, texto] = aviso || [de, ORIGENES[de]];
+  return (
+    <span className={`origen ${clase}`}>
+      {de !== 'notex' && <IconoTelefono />}
+      {clase !== 'telefono' && (
+        <span className="nota">
+          <IconoNota />
+        </span>
+      )}
+      {texto}
+    </span>
+  );
 }
 
-/** Dentro de la grabación abierta: subir, ver cómo va, abrir en NoteX. */
-export function SeccionNotex({ g, conectada, onCambio, avisar }) {
+/** En la ficha de una grabación: subirla, ver cómo va, abrirla en NoteX. */
+export function GrupoNotex({ g, onCambio, avisar }) {
   const nx = g.notex;
   const [ocupado, setOcupado] = useState(false);
   const [preguntando, setPreguntando] = useState(false);
 
-  // Subir gasta minutos del plan de NoteX: siempre se pregunta antes.
-  const subir = () => setPreguntando(true);
-
-  async function subirYa() {
+  async function subir() {
     setPreguntando(false);
     setOcupado(true);
     try {
@@ -107,7 +142,7 @@ export function SeccionNotex({ g, conectada, onCambio, avisar }) {
       setOcupado(false);
     }
   }
-  const abrir = async () => {
+  async function abrir() {
     try {
       const r = await grabadora.notexAbrir({ id: g.id });
       // Sin compartir, NoteX abre en su lista: la recién subida queda arriba.
@@ -115,99 +150,87 @@ export function SeccionNotex({ g, conectada, onCambio, avisar }) {
     } catch (e) {
       avisar('mal', String(e.message || e));
     }
-  };
+  }
 
+  const fila = { icono: <IconoNota />, color: 'violeta' };
+  const preguntar = () => setPreguntando(true);
   let cuerpo;
+  let pie = null;
   if (!nx) {
-    cuerpo = g.enCurso ? (
-      <p className="nota-notex">Se puede subir a NoteX cuando la grabación termine.</p>
-    ) : !conectada ? (
-      <p className="nota-notex">Conectá NoteX (arriba de todo) para poder subirla.</p>
-    ) : (
-      <button className="boton" onClick={subir} disabled={ocupado}>
-        Subir a NoteX
-      </button>
-    );
+    cuerpo = <Fila {...fila} nombre="Subir a NoteX" detalle="La transcribe y la resume" ir onClick={preguntar} disabled={ocupado} />;
   } else if (nx.estado === 'preparando' || nx.estado === 'subiendo') {
-    const pr = Math.round((nx.progreso || 0) * 100);
+    const pr = nx.estado === 'preparando' ? 0.03 : nx.progreso || 0;
     cuerpo = (
-      <div className="progreso-notex">
-        <span>{nx.estado === 'preparando' ? 'Preparando el audio…' : `Subiendo… ${pr}%`}</span>
-        <div className="barra-progreso">
-          <div style={{ width: `${nx.estado === 'preparando' ? 3 : pr}%` }} />
+      <>
+        <Fila {...fila} nombre={nx.estado === 'preparando' ? 'Preparando el audio…' : 'Subiendo a NoteX…'} valor={`${Math.round(pr * 100)}%`} />
+        <div className="progreso">
+          <div style={{ transform: `scaleX(${pr})` }} />
         </div>
-      </div>
+      </>
     );
   } else if (nx.estado === 'procesando') {
-    cuerpo = (
-      <p className="nota-notex">
-        <span className="girando" aria-hidden="true" /> Subida. NoteX la está transcribiendo y resumiendo; puede tardar unos
-        minutos.
-      </p>
-    );
+    cuerpo = <Fila {...fila} nombre="NoteX la está procesando" detalle="Puede tardar unos minutos" valor={<span className="girando" />} />;
   } else if (nx.estado === 'listo') {
-    cuerpo = (
-      <>
-        <p className="titulo-notex">{nx.titulo || 'Sin título todavía'}</p>
-        <div className="acciones">
-          <button className="boton" onClick={abrir}>
-            Abrir en NoteX
-          </button>
-        </div>
-        <p className="nota-notex">
-          El nombre se cambia desde NoteX (la API no deja editarlo desde otra app). Cuando lo cambies allá, acá se
-          actualiza solo.
-        </p>
-      </>
-    );
-  } else if (nx.estado === 'borrada') {
-    cuerpo = (
-      <>
-        <p className="nota-notex">La nota ya no está en tu NoteX.</p>
-        <button className="boton secundario" onClick={subir} disabled={ocupado || !conectada}>
-          Volver a subir
-        </button>
-      </>
-    );
+    cuerpo = <Fila {...fila} nombre="Abrir en NoteX" detalle={nx.titulo || 'Sin título todavía'} ir onClick={abrir} />;
+    pie = 'El nombre se cambia desde NoteX, y acá se actualiza solo.';
   } else {
     cuerpo = (
-      <>
-        <p className="nota-notex error-notex">{nx.error || 'No se pudo subir.'}</p>
-        <button className="boton secundario" onClick={subir} disabled={ocupado || !conectada}>
-          Reintentar
-        </button>
-      </>
+      <Fila
+        {...fila}
+        nombre={nx.estado === 'borrada' ? 'Volver a subir' : 'Reintentar'}
+        detalle={nx.estado === 'borrada' ? 'La nota ya no está en tu NoteX' : 'No se pudo subir a NoteX'}
+        ir
+        onClick={preguntar}
+        disabled={ocupado}
+      />
     );
+    pie = nx.estado === 'error' ? nx.error : null;
   }
 
   return (
-    <div className="seccion-notex">
-      <span className="marca-notex">NoteX</span>
-      {cuerpo}
-      {preguntando && <ConfirmarSubida g={g} onCancelar={() => setPreguntando(false)} onSubir={subirYa} />}
-    </div>
+    <>
+      <Grupo pie={pie}>{cuerpo}</Grupo>
+      {/* Subir gasta minutos del plan de NoteX: siempre se pregunta antes. */}
+      {preguntando && (
+        <Alerta
+          titulo="¿Subir a NoteX?"
+          texto={`La del ${fechaHora(g.inicio)}, de ${duracion(g.duracionMs)}. Transcribirla descuenta de tu plan.`}
+          accion="Subir"
+          onSi={subir}
+          onNo={() => setPreguntando(false)}
+        />
+      )}
+    </>
   );
 }
 
-/** "¿Seguro?" antes de subir: un toque sin querer no gasta nada. */
-function ConfirmarSubida({ g, onCancelar, onSubir }) {
+/** Una nota de NoteX que no se grabó con esta app: solo se puede abrir allá. */
+export function HojaNota({ n, avisar, onCerrar }) {
+  async function abrir() {
+    try {
+      const r = await grabadora.notexAbrirNota({ nota: n.nota });
+      if (r && !r.directo) avisar('bien', `En NoteX: «${n.titulo || 'la nota'}»`);
+    } catch (e) {
+      avisar('mal', String(e.message || e));
+    }
+  }
   return (
-    <div className="velo" onClick={onCancelar}>
-      <div className="modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <h3>¿Subir a NoteX?</h3>
+    <Hoja titulo="Nota de NoteX" onCerrar={onCerrar}>
+      <div className="portada">
+        <span className="cuadradito grande" style={{ background: 'var(--violeta)' }}>
+          <IconoNota />
+        </span>
+        <h3>{n.titulo || 'Sin título'}</h3>
         <p>
-          La del {fechaHora(g.inicio)}, de {duracion(g.duracionMs)}. NoteX la va a transcribir y resumir, y eso descuenta
-          de tu plan.
+          {fechaHora(n.creada)}
+          {n.duracionMs ? ` · ${duracion(n.duracionMs)}` : ''}
         </p>
-        <div className="botones-modal">
-          <button className="boton secundario" onClick={onCancelar} autoFocus>
-            Cancelar
-          </button>
-          <button className="boton" onClick={onSubir}>
-            Sí, subir
-          </button>
-        </div>
+        <Origen de="notex" />
       </div>
-    </div>
+      <p className="pie-grupo centrado">No se grabó con esta app: el audio está en NoteX y solo se escucha ahí.</p>
+      <button className="boton lleno" onClick={abrir}>
+        Abrir en NoteX
+      </button>
+    </Hoja>
   );
 }

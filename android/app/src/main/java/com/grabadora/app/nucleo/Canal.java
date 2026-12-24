@@ -74,6 +74,19 @@ public class Canal extends ContentProvider {
                 Estado.entrada(c, arg);
                 if (GrabadoraService.corriendo) GrabadoraService.cambiarEntrada(c);
                 break;
+            case "aviso": {
+                // "entrada:si", "alerta:no"… Se aplica ya, aunque esté grabando.
+                String[] que = arg.split(":");
+                boolean si = "si".equals(que[1]);
+                Estado.aviso(c, que[0], si);
+                if (Estado.AVISO_ENTRADA.equals(que[0])) {
+                    if (!si) Avisos.quitarEntrada(c);
+                    else if (GrabadoraService.corriendo) Avisos.mostrarEntrada(c, GrabadoraService.entradaNombre);
+                } else if (!si) {
+                    Avisos.quitarAlerta(c);
+                }
+                break;
+            }
             case "vigilar":
                 // El guardián golpea la puerta cada 10 s. Si este proceso estaba
                 // muerto, la llamada misma lo revivió.
@@ -128,6 +141,8 @@ public class Canal extends ContentProvider {
         b.putBoolean("activa", activa);
         b.putBoolean("grabando", activa && GrabadoraService.vivo());
         b.putString("id", activa ? Estado.id(c) : null);
+        b.putBoolean("avisoEntrada", Estado.aviso(c, Estado.AVISO_ENTRADA));
+        b.putBoolean("avisoAlerta", Estado.aviso(c, Estado.AVISO_ALERTA));
         b.putLong("inicio", activa ? Estado.inicio(c) : 0);
         b.putBoolean("pausada", activa && Estado.pausada(c));
         b.putLong("pausaDesde", activa ? Estado.pausaDesde(c) : 0);

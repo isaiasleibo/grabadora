@@ -78,6 +78,19 @@ public final class Estado {
         return id;
     }
 
+    /* ---------- qué avisos se quieren ver (Ajustes) ---------- */
+
+    public static final String AVISO_ENTRADA = "entrada"; // la fija con la entrada de sonido
+    public static final String AVISO_ALERTA = "alerta"; // "la grabación está frenada"
+
+    public static boolean aviso(Context c, String cual) {
+        return p(c).getBoolean("aviso-" + cual, true);
+    }
+
+    static void aviso(Context c, String cual, boolean si) {
+        p(c).edit().putBoolean("aviso-" + cual, si).commit();
+    }
+
     /* ---------- la pausa ---------- */
 
     /**

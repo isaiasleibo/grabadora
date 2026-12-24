@@ -83,11 +83,13 @@ public final class Notex {
         JSONObject d = r.optJSONObject("data");
         String nombre = d != null ? d.optString("name", d.optString("email", "tu cuenta")) : "tu cuenta";
         p(c).edit().putString("key", key).putString("cuenta", nombre).apply();
+        retomar(c); // si quedó algo procesándose de antes de desconectar
         return nombre;
     }
 
     public static void desconectar(Context c) {
         p(c).edit().clear().apply();
+        archivoNotas(c).delete(); // las notas de esa cuenta
     }
 
     /* ---------- el estado de cada grabación ---------- */
@@ -142,7 +144,7 @@ public final class Notex {
                 } catch (Exception ignorada) {
                 }
             }
-            if ("procesando".equals(est)) seguirConsultando(c);
+            if ("procesando".equals(est) && key(c) != null) seguirConsultando(c);
         }
     }
 
@@ -296,6 +298,12 @@ public final class Notex {
     }
 
     private static void consultar(Context c) {
+        if (key(c) == null) { // sin NoteX conectado no se le pregunta nada
+            synchronized (Notex.class) {
+                consultando = false;
+            }
+            return;
+        }
         boolean quedan = false;
         File[] carpetas = Estado.raiz(c).listFiles(File::isDirectory);
         if (carpetas != null) {

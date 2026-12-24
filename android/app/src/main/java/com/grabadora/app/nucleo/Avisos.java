@@ -64,7 +64,7 @@ public final class Avisos {
         return PendingIntent.getBroadcast(c, 3, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Si el usuario apagó las notificaciones de la app o el canal de la grabación. */
+    /** Si se ve la fija de "grabando": no, si se apagaron las notificaciones de la app o ese canal. */
     public static boolean visibles(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (!nm.areNotificationsEnabled()) return false;
@@ -145,7 +145,7 @@ public final class Avisos {
      * (como una alarma) si la pantalla está apagada.
      */
     public static void alertaRetomar(Context c) {
-        if (!Estado.activa(c)) return;
+        if (!Estado.activa(c) || !Estado.aviso(c, Estado.AVISO_ALERTA)) return;
         canales(c);
         PendingIntent pi = retomar(c);
         Notification n = new NotificationCompat.Builder(c, CANAL_ALERTA)
@@ -185,7 +185,7 @@ public final class Avisos {
     }
 
     static void mostrarEntrada(Context c, String nombre) {
-        if (nombre == null) return;
+        if (nombre == null || !Estado.aviso(c, Estado.AVISO_ENTRADA)) return;
         try {
             canales(c);
             c.getSystemService(NotificationManager.class).notify(ID_ENTRADA, entrada(c, nombre));

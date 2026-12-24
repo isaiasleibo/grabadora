@@ -1,27 +1,55 @@
 /*
-  Grabadora — oscura a propósito: se mira poco, y de noche no encandila.
-  El rojo es solo para "grabando" y "borrar"; el verde, para "listo".
+  Grabadora — estilo iPhone, con las piezas de Contame pero en un gris oscuro, sin
+  llegar al negro: grupos de filas sin borde, hojas que suben desde abajo y la barra de
+  pestañas flotando.
+
+  Color: el azul es lo que se toca. El rojo es solo para "grabando", borrar y lo
+  que salió mal; el verde, para "listo"; el naranja, para lo que hay que mirar.
+
+  Rendimiento: se anima solo `transform` y `opacity`, sin desenfoques, y nada
+  infinito con la app quieta.
 */
 
 :root {
   color-scheme: dark;
-  --bg: #0e1215;
-  --panel: #161b1f;
-  --panel-2: #1d2328;
-  --borde: #262e34;
-  --texto: #eef2f4;
-  --texto-2: #b3bec5;
-  --tenue: #7d8a92;
-  --rojo: #ff4d4f;
-  --rojo-hondo: #c9302f;
-  --rojo-suave: rgba(255, 77, 79, 0.12);
-  --verde: #3ecf8e;
-  --verde-suave: rgba(62, 207, 142, 0.12);
-  --ambar: #f5b14c;
-  --ambar-suave: rgba(245, 177, 76, 0.12);
-  --radio: 18px;
-  --sombra: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
-  --fuente: system-ui, -apple-system, 'Roboto', 'Segoe UI', sans-serif;
+
+  --bg: #141519;
+  --superficie: #202227;
+  --superficie-2: #2e3036;
+  --hoja: #1b1d21;
+  --hoja-grupo: #282a30;
+  --linea: #363940;
+  --relleno: rgba(134, 139, 156, 0.18);
+  --relleno-2: rgba(134, 139, 156, 0.27);
+  --elegido: #51555f;
+
+  --texto: #eef1f5;
+  --texto-2: #aeb6c4;
+  --tenue: #969dab;
+  --apagado: #697080;
+
+  --azul: #0a84ff;
+  --azul-claro: #4aa3ff; /* el mismo, para texto: sobre las tarjetas se lee mejor */
+  --rojo: #ff453a;
+  --rojo-claro: #ff6b62; /* para texto */
+  --rojo-suave: rgba(255, 69, 58, 0.14);
+  --verde: #30b454;
+  --naranja: #f5930a;
+  --naranja-claro: #ffb340;
+  --naranja-suave: rgba(255, 159, 10, 0.13);
+  --violeta: #7d6bf0;
+  --lila: #a5a1c4; /* NoteX en la lista: apagado, para que no compita con lo demás */
+  --rosa: #f0365c;
+  --gris: #6d7382;
+
+  --r: 22px;
+  --llega: cubic-bezier(0.16, 1, 0.3, 1);
+  --resorte: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --arriba: env(safe-area-inset-top, 0px);
+  --abajo: env(safe-area-inset-bottom, 0px);
+  --barra-alto: 62px;
+  --barra-lugar: calc(var(--abajo) + var(--barra-alto) + 12px);
 }
 
 * {
@@ -34,16 +62,31 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--texto);
-  font-family: var(--fuente);
+  font-family: 'Inter', system-ui, -apple-system, 'Roboto', sans-serif;
   font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.4;
   overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+html.con-capa {
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 
 button {
   font: inherit;
   color: inherit;
   border: 0;
+  padding: 0;
   background: none;
   cursor: pointer;
   user-select: none;
@@ -51,48 +94,77 @@ button {
   touch-action: manipulation;
 }
 
-button:disabled {
-  opacity: 0.5;
+:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
 }
+
+svg {
+  display: block;
+}
+
+/* ---------- la pantalla ---------- */
 
 .app {
+  min-height: 100vh;
   min-height: 100dvh;
-  /* abajo: lo que ocupa la barra de navegación, más aire */
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px calc(env(safe-area-inset-bottom, 0px) + 96px);
   max-width: 560px;
   margin: 0 auto;
+  padding: calc(var(--arriba) + 14px) 16px calc(var(--barra-lugar) + 32px);
 }
 
-/* Una franja del color del fondo debajo del reloj: lo que se scrollea no se mete abajo. */
-.app::before {
-  content: '';
+.app.con-sonando {
+  padding-bottom: calc(var(--barra-lugar) + 104px);
+}
+
+main {
+  transition: transform 0.28s var(--llega);
+}
+
+.cabecera {
+  padding: 0 4px 16px;
+}
+
+.cabecera h1 {
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.cabecera p {
+  margin-top: 2px;
+  color: var(--tenue);
+  font-size: 15px;
+}
+
+/* Arriba, fija: tapa lo que pasa por debajo del reloj y, con el título grande ya
+   scrolleado, muestra el chico en el medio con su línea. */
+.barra-arriba {
   position: fixed;
   z-index: 10;
   top: 0;
   left: 0;
   right: 0;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--bg);
-}
-
-.cabecera h1 {
-  margin: 8px 4px 16px;
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-main,
-.vista {
+  height: calc(var(--arriba) + 44px);
+  padding-top: var(--arriba);
   display: grid;
-  gap: 14px;
+  place-items: center;
+  background: var(--bg);
+  border-bottom: 1px solid var(--superficie-2);
+  font-size: 17px;
+  font-weight: 650;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
 }
 
-/* Cada pestaña. Grabaciones queda armada al irse (solo se esconde): volver a
-   armar cien filas cada vez que se entraba era lo que más tardaba. Al
-   reaparecer, la animación de entrada arranca de nuevo sola. */
+.scrolleada .barra-arriba {
+  opacity: 1;
+}
+
 .vista {
-  animation: entrar 0.22s ease;
+  animation: entrar 0.2s var(--llega) backwards;
 }
 
 .vista[hidden] {
@@ -106,24 +178,31 @@ main,
   }
 }
 
+/* Lo que scrollea se apaga antes de llegar a la barra de abajo. */
+.fundido {
+  position: fixed;
+  z-index: 12;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--barra-lugar) + 36px);
+  background: linear-gradient(to bottom, rgba(20, 21, 25, 0), var(--bg) 62%);
+  pointer-events: none;
+}
+
 /* ---------- tirar para recargar (el de Contame) ---------- */
 
-/* El aro espera escondido arriba, debajo de la franja del reloj, y baja con el dedo. */
 .pull {
   position: fixed;
   z-index: 9;
-  top: calc(env(safe-area-inset-top, 0px) - 40px);
+  top: calc(var(--arriba) - 40px);
   left: 0;
   right: 0;
   height: 40px;
   display: grid;
   place-items: center;
   pointer-events: none;
-  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
-}
-
-main.seccion {
-  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: transform 0.28s var(--llega);
 }
 
 .pull .aro {
@@ -139,7 +218,7 @@ main.seccion {
 }
 
 .pull .aro .pista {
-  stroke: var(--borde);
+  stroke: var(--linea);
 }
 
 .pull .aro .arco {
@@ -148,7 +227,6 @@ main.seccion {
   stroke-dasharray: var(--largo, 8) 100;
   transform: rotate(-90deg);
   transform-origin: center;
-  transition: stroke 0.15s ease;
 }
 
 .pull.listo .aro .arco {
@@ -172,434 +250,398 @@ main.seccion {
   }
 }
 
-/* ---------- lo que está sonando, encima de la barra ---------- */
-
-.app.con-sonando {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 170px);
-}
-
-.sonando {
-  position: fixed;
-  z-index: 16;
-  left: 10px;
-  right: 10px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
-  max-width: 540px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 6px 6px 8px;
-  border-radius: 16px;
-  background: #232a30;
-  border: 1px solid var(--borde);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-  animation: subir 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.1);
-}
-
-.avance-sonando {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--texto);
-}
-
-.play-chico {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--texto);
-  color: var(--bg);
-}
-
-.play-chico svg {
-  width: 22px;
-  height: 22px;
-}
-
-.cual-sonando {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  text-align: left;
-  padding: 4px 8px;
-}
-
-.titulo-sonando {
-  font-size: 14.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tiempo-sonando {
-  color: var(--tenue);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.cerrar-sonando {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  color: var(--texto-2);
-}
-
-.cerrar-sonando svg {
-  width: 20px;
-  height: 20px;
-}
-
-.con-sonando .cartel {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
-}
-
 /* ---------- la barra de abajo ---------- */
 
 .navegacion {
   position: fixed;
   z-index: 15;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--abajo) + 12px);
+  height: var(--barra-alto);
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 4px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
-  background: rgba(14, 18, 21, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid var(--borde);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 999px;
+  background: #26282e;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* La pastilla que marca dónde estás (en la barra y en el filtro): viaja de una
+   opción a la otra. */
+.pastilla {
+  --borde: 4px;
+  position: absolute;
+  top: var(--borde);
+  bottom: var(--borde);
+  left: var(--borde);
+  width: calc((100% - 2 * var(--borde)) / 3);
+  border-radius: 999px;
+  background: var(--relleno);
+  transform: translateX(calc(var(--en) * 100%));
+  transition: transform 0.32s var(--llega);
 }
 
 .navegacion button {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  min-height: 58px;
-  padding: 6px 4px;
-  border-radius: 14px;
-  color: var(--tenue);
-  font-size: 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 999px;
+  font-size: 10.5px;
   font-weight: 600;
   white-space: nowrap;
 }
 
+.navegacion button.activa {
+  color: var(--azul-claro);
+}
+
 .navegacion .icono {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 30px;
-  border-radius: 999px;
-  transition: background-color 0.2s ease;
+  transition: transform 0.22s var(--resorte);
+}
+
+.navegacion button:active .icono {
+  transform: scale(0.88);
 }
 
 .navegacion svg {
-  width: 23px;
-  height: 23px;
-}
-
-.navegacion button.activa {
-  color: var(--texto);
-}
-
-.navegacion button.activa .icono {
-  background: var(--panel-2);
-}
-
-/* Blindaje siempre en su color: verde si está todo, ámbar si falta algo, rojo si falta algo clave. */
-.navegacion .blindaje.verde {
-  color: var(--verde);
-}
-
-.navegacion .blindaje.ambar {
-  color: var(--ambar);
-}
-
-.navegacion .blindaje.rojo {
-  color: var(--rojo);
-}
-
-.navegacion .blindaje.activa.verde .icono {
-  background: var(--verde-suave);
-}
-
-.navegacion .blindaje.activa.ambar .icono {
-  background: var(--ambar-suave);
-}
-
-.navegacion .blindaje.activa.rojo .icono {
-  background: var(--rojo-suave);
+  width: 24px;
+  height: 24px;
 }
 
 .globo {
   position: absolute;
-  top: -3px;
-  right: 6px;
-  min-width: 18px;
-  height: 18px;
+  top: -4px;
+  left: 14px;
+  min-width: 17px;
+  height: 17px;
   padding: 0 5px;
   border-radius: 999px;
   display: grid;
   place-items: center;
-  font-size: 11px;
-  font-weight: 750;
+  font-size: 10.5px;
+  font-weight: 700;
   color: #fff;
   background: var(--rojo);
-  box-shadow: 0 0 0 2px var(--bg);
 }
 
-.punto-vivo.en-pausa {
-  background: var(--ambar);
-}
-
-.ambar .globo {
-  background: var(--ambar);
+.globo.naranja {
+  background: var(--naranja-claro);
   color: #2a1a00;
 }
 
 .punto-vivo {
   position: absolute;
-  top: 1px;
-  right: 12px;
+  top: -1px;
+  right: -4px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: var(--rojo);
-  box-shadow: 0 0 0 2px var(--bg);
 }
 
-.aviso-blindaje {
-  margin-top: 18px;
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--rojo-suave);
-  color: var(--rojo);
-  font-size: 14px;
-  text-align: left;
+.punto-vivo.en-pausa {
+  background: var(--naranja-claro);
 }
 
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--borde);
-  border-radius: var(--radio);
-  padding: 18px;
-  box-shadow: var(--sombra);
+/* ---------- grupos y filas ---------- */
+
+.grupo {
+  margin-bottom: 22px;
 }
 
-h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.titulo-seccion {
+.titulo-grupo {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+  padding: 0 16px 8px;
+  color: var(--tenue);
+  font-size: 14px;
 }
 
-/* ---------- el panel principal ---------- */
-
-.principal {
-  min-height: 330px;
-  display: grid;
-  align-content: center;
-  transition: border-color 0.4s ease;
+.titulo-grupo h2 {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--texto-2);
 }
 
-.principal.en-vivo {
-  border-color: rgba(255, 77, 79, 0.35);
+.titulo-grupo small {
+  margin-left: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--tenue);
 }
 
-.cargando {
-  height: 1px;
+.titulo-grupo > span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
-.quieta {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
+.filas {
+  border-radius: var(--r);
+  background: var(--superficie);
+  overflow: hidden;
+}
+
+.hoja .filas {
+  background: var(--hoja-grupo);
+}
+
+.pie-grupo {
+  padding: 8px 16px 0;
+  color: var(--tenue);
+  font-size: 13px;
+}
+
+.pie-grupo.centrado {
+  padding-bottom: 16px;
   text-align: center;
 }
 
-/* El botón de grabar: un disco rojo con el micrófono, y un aro que respira. */
-.boton-grabar {
-  position: relative;
-  width: 172px;
-  height: 172px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  margin-top: 6px;
+.con-alerta .pie-grupo {
+  color: var(--naranja-claro);
 }
 
-.boton-grabar .aro {
+.fila {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 16px;
+  text-align: left;
+}
+
+/* La línea entre filas arranca donde arranca el texto. */
+.fila + .fila::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 77, 79, 0.35);
-  background: radial-gradient(circle, rgba(255, 77, 79, 0.1) 55%, rgba(255, 77, 79, 0) 72%);
-  /* Respira dos veces y se queda quieto: una animación infinita hace que el
-     teléfono dibuje 120 cuadros por segundo con la app sin tocar. */
-  animation: respirar 3.2s ease-in-out 2;
+  top: 0;
+  right: 0;
+  left: 16px;
+  border-top: 1px solid var(--linea);
 }
 
-.boton-grabar .disco {
-  position: relative;
-  width: 124px;
-  height: 124px;
-  border-radius: 50%;
+.fila.con-icono + .fila.con-icono::before {
+  left: 58px;
+}
+
+button.fila:active,
+.cuerpo-fila:active {
+  background: var(--relleno);
+}
+
+button.fila:disabled {
+  opacity: 0.6;
+}
+
+.cuadradito {
+  flex: none;
   display: grid;
   place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--relleno-2);
   color: #fff;
-  background: radial-gradient(circle at 50% 30%, #ff6a6b 0%, #f23d3f 55%, #cf2a2c 100%);
-  box-shadow:
-    0 0 0 6px rgba(255, 77, 79, 0.12),
-    0 14px 36px rgba(242, 61, 63, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.6, 1);
+  font-size: 17px;
 }
 
-.boton-grabar .disco svg {
-  width: 46px;
-  height: 46px;
+.cuadradito svg {
+  width: 18px;
+  height: 18px;
 }
 
-.boton-grabar:active .disco {
-  transform: scale(0.93);
-  transition-duration: 0.08s;
+.cuadradito.grande {
+  width: 60px;
+  height: 60px;
+  border-radius: 15px;
+  font-size: 32px;
 }
 
-.boton-grabar:disabled {
+.cuadradito.grande svg {
+  width: 34px;
+  height: 34px;
+}
+
+.texto-fila {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.nombre {
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.detalle {
+  color: var(--tenue);
+  font-size: 13px;
+}
+
+.valor {
+  flex: none;
+  max-width: 55%;
+  color: var(--tenue);
+  font-size: 15px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ir {
+  flex: none;
+  margin: 0 -4px 0 -6px;
+  color: var(--apagado);
+}
+
+.ir svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fila .tilde {
+  flex: none;
+  color: var(--azul-claro);
+}
+
+.fila .tilde svg {
+  width: 21px;
+  height: 21px;
+}
+
+.fila.peligro .nombre {
+  color: var(--rojo-claro);
+}
+
+.fila.centrada {
+  text-align: center;
+}
+
+.fila.elegida .nombre,
+.fila.elegida .cuadradito {
+  color: var(--azul-claro);
+}
+
+.fila.ojo .valor,
+.fila.ojo .detalle {
+  color: var(--naranja-claro);
+}
+
+.interruptor {
+  position: relative;
+  display: block;
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  background: var(--elegido);
+  overflow: hidden;
+}
+
+/* El verde aparece por opacidad y la perilla se corre: las dos cosas las hace la GPU. */
+.interruptor::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--verde);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.interruptor::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 0.26s var(--llega);
+}
+
+.interruptor.si::before {
   opacity: 1;
 }
 
-.boton-grabar:disabled .disco {
-  filter: saturate(0.6) brightness(0.85);
+.interruptor.si::after {
+  transform: translateX(20px);
 }
 
-@keyframes respirar {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  50% {
-    transform: scale(1.06);
-    opacity: 0.45;
-  }
-}
+/* ---------- grabar ---------- */
 
-.rotulo-grabar {
-  margin-top: -6px;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.leyenda {
-  margin: 0;
-  color: var(--texto-2);
-  font-size: 14.5px;
-  max-width: 34ch;
-}
-
-.grabando {
-  display: grid;
-  justify-items: center;
+.escena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 0 30px;
   text-align: center;
-  gap: 6px;
 }
 
 .rotulo {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--rojo);
-}
-
-.luz {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--rojo);
-  animation: latir 1.6s ease-in-out infinite;
-}
-
-.luz.apagada {
-  background: var(--ambar);
-}
-
-.luz.pausa {
-  background: var(--ambar);
-  animation: none;
-}
-
-.en-pausa .rotulo {
-  color: var(--ambar);
-}
-
-.reloj.quieto {
+  font-size: 15px;
+  font-weight: 600;
   color: var(--tenue);
 }
 
-.boton-pausa {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-  width: 100%;
-  min-height: 54px;
-  border-radius: 14px;
-  background: var(--panel-2);
-  border: 1px solid var(--borde);
-  color: var(--texto-2);
-  font-weight: 600;
+.activa .rotulo {
+  color: var(--rojo);
 }
 
-.boton-pausa svg {
-  width: 20px;
-  height: 20px;
+.pausada .rotulo {
+  color: var(--naranja-claro);
 }
 
-.boton-pausa.reanudar {
-  background: var(--ambar-suave);
-  border-color: transparent;
-  color: var(--ambar);
+.luz {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: latir 1.6s ease-in-out infinite;
+}
+
+.pausada .luz {
+  animation: none;
 }
 
 @keyframes latir {
-  0%,
-  100% {
-    opacity: 1;
-  }
   50% {
-    opacity: 0.35;
+    opacity: 0.3;
   }
 }
 
 .reloj {
-  font-size: 56px;
-  font-weight: 300;
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(56px, 19vw, 76px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+}
+
+.reloj.quieto {
+  color: var(--tenue);
 }
 
 .desde {
@@ -608,226 +650,943 @@ h2 {
 }
 
 .onda {
+  position: relative;
   width: 100%;
-  height: 72px;
-  margin: 14px 0 8px;
+  height: 84px;
+  margin: 24px 0 28px;
 }
 
 .onda canvas {
   display: block;
   width: 100%;
   height: 100%;
-  opacity: 0.9;
+}
+
+.pausada .onda {
+  opacity: 0.4;
+}
+
+/* Sin grabar: la misma onda, chata. */
+.onda.vacia {
+  background: radial-gradient(circle, var(--elegido) 2px, transparent 2.5px) center / 10px 6px repeat-x;
+}
+
+.mandos {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Ancho fijo, para el texto más largo: si la columna siguiera al texto, el botón
+   se correría cuando cambia ("Mantené…" / "Seguí apretando…"). */
+.mando {
+  width: 150px;
+  display: grid;
+  grid-template-columns: 100%;
+  justify-items: center;
+  gap: 10px;
+  color: var(--tenue);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.circulo {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.circulo:disabled {
+  opacity: 0.55;
+}
+
+.circulo.gris {
+  background: var(--superficie-2);
+  color: var(--texto);
+  transition: transform 0.22s var(--resorte);
+}
+
+.circulo.gris:active {
+  transform: scale(0.94);
+}
+
+.circulo.gris svg {
+  width: 32px;
+  height: 32px;
+}
+
+/* El botón rojo del iPhone: el aro y el disco adentro, que grabando se vuelve un
+   cuadradito. */
+.circulo.grabar {
+  border: 4px solid var(--texto);
+  touch-action: none;
+}
+
+.circulo .disco {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: var(--rojo);
+  transition: transform 0.22s var(--resorte);
+}
+
+.circulo.grabar:active .disco {
+  transform: scale(0.92);
+}
+
+.circulo.detener {
+  border-color: var(--superficie-2);
+}
+
+.detener .disco {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  animation: a-cuadrado 0.3s var(--llega);
+}
+
+@keyframes a-cuadrado {
+  from {
+    transform: scale(1.8);
+    border-radius: 50%;
+  }
+}
+
+.detener .carga {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 88px;
+  height: 88px;
+  transform: rotate(-90deg);
+}
+
+.detener .carga circle {
+  fill: none;
+  stroke: var(--rojo);
+  stroke-width: 4;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  transition: stroke-dashoffset 0.25s ease-out, opacity 0.25s;
+}
+
+.detener.apretando .carga circle {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: stroke-dashoffset 2s linear;
 }
 
 .aviso {
-  margin: 4px 0 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--ambar-suave);
-  color: var(--ambar);
+  width: 100%;
+  margin-top: 20px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: var(--naranja-suave);
+  color: var(--naranja-claro);
   font-size: 14px;
 }
 
-.boton-detener {
+.aviso.mal {
+  background: var(--rojo-suave);
+  color: #ff8a82;
+}
+
+/* ---------- grabaciones ---------- */
+
+.segmentado {
   position: relative;
-  overflow: hidden;
-  margin-top: 10px;
-  width: 100%;
-  min-height: 54px;
-  border-radius: 14px;
-  background: var(--panel-2);
-  border: 1px solid var(--borde);
-  color: var(--texto-2);
-  font-weight: 600;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 20px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--relleno);
 }
 
-.boton-detener .relleno {
+.segmentado .pastilla {
+  --borde: 2px;
+  border-radius: 10px;
+  background: var(--elegido);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.18);
+}
+
+.segmentado button {
+  position: relative;
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.segmentado button.activo {
+  font-weight: 650;
+}
+
+/* Los días que no están en pantalla no se pintan hasta que se acercan: con cien
+   grabaciones, mostrar la pestaña tardaba el doble. */
+.grupo.dia {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 200px;
+}
+
+.grabacion {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.grabacion + .grabacion::before {
+  content: '';
   position: absolute;
-  inset: 0;
-  background: var(--rojo-hondo);
-  transform: scaleX(0);
-  transform-origin: left;
+  top: 0;
+  right: 0;
+  left: 66px;
+  border-top: 1px solid var(--linea);
 }
 
-.boton-detener.apretando .relleno {
-  transform: scaleX(1);
-  transition: transform 2s linear;
+/* El botón ocupa todo el alto de la fila; lo que se ve es el círculo de 38. */
+.play-fila {
+  position: relative;
+  z-index: 0;
+  flex: none;
+  align-self: stretch;
+  width: 66px;
+  min-height: 62px;
+  display: grid;
+  place-items: center;
+  color: var(--azul-claro);
 }
 
-.boton-detener.apretando {
+.play-fila::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  border-radius: 50%;
+  background: var(--superficie-2);
+  transition: transform 0.22s var(--resorte);
+}
+
+.play-fila:active::before {
+  transform: scale(0.88);
+}
+
+.play-fila svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* Dónde está cada una se ve en el círculo: relleno, en el teléfono (se escucha
+   acá); solo el contorno, en NoteX; relleno y con contorno, en los dos. */
+.de-ambos .play-fila::before {
+  box-shadow: inset 0 0 0 1.5px var(--lila);
+}
+
+.de-notex .play-fila {
+  color: var(--lila);
+}
+
+.de-notex .play-fila::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--elegido);
+}
+
+/* La que se está grabando. */
+.en-curso .play-fila,
+.en-curso .nombre,
+.portada.en-curso p {
+  color: var(--rojo-claro);
+}
+
+.en-curso .play-fila::before {
+  background: var(--rojo-suave);
+}
+
+.en-curso .play-fila svg {
+  width: 20px;
+  height: 20px;
+}
+
+.grabacion.en-curso .valor {
+  color: var(--texto);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.pausada.en-curso .play-fila,
+.pausada.en-curso .nombre,
+.portada.pausada p {
+  color: var(--naranja-claro);
+}
+
+.pausada.en-curso .play-fila::before {
+  background: var(--naranja-suave);
+}
+
+.grabacion.pausada .valor {
+  color: var(--tenue);
+}
+
+.portada .reloj {
+  margin: 0;
+  font-size: 60px;
+}
+
+/* La que está cargada en el reproductor. */
+.cargada .play-fila,
+.sonando .play-fila {
   color: #fff;
 }
 
-.boton-detener .texto {
-  position: relative;
+.cargada .play-fila::before,
+.sonando .play-fila::before {
+  background: var(--azul);
 }
 
-.error {
-  margin: 14px 0 0;
-  color: var(--rojo);
-  font-size: 14px;
-  text-align: center;
+.cargada .nombre {
+  color: var(--azul-claro);
 }
 
-/* ---------- blindaje ---------- */
-
-.marcador {
+.origen {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--tenue);
   font-size: 13px;
-  font-weight: 650;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--ambar-suave);
-  color: var(--ambar);
   font-variant-numeric: tabular-nums;
 }
 
-.marcador.completo {
-  background: var(--verde-suave);
-  color: var(--verde);
+.origen svg {
+  width: 13px;
+  height: 13px;
 }
 
-.marcador.flojo {
-  background: var(--rojo-suave);
-  color: var(--rojo);
+.origen .nota {
+  color: var(--lila);
 }
 
-.bajada {
-  margin: 8px 0 12px;
-  color: var(--texto-2);
-  font-size: 14px;
+.origen.fallo,
+.origen.fallo .nota {
+  color: var(--naranja-claro);
 }
 
-.protecciones,
-.lista,
-.eventos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.portada .origen {
+  justify-self: center;
 }
 
-.protecciones > li + li,
-.lista > li + li {
-  border-top: 1px solid var(--borde);
-}
-
-.separador {
-  padding: 16px 0 6px;
-  color: var(--tenue);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.fila {
-  width: 100%;
-  min-height: 52px;
+.cuerpo-fila {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 10px 16px 10px 0;
   text-align: left;
-  padding: 8px 0;
 }
 
-.tilde {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1.5px solid var(--borde);
+.grabacion .nombre {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.cortes {
+  color: var(--naranja-claro);
+}
+
+.vacio {
   display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 700;
+  justify-items: center;
+  gap: 6px;
+  padding: 18vh 24px 0;
+  text-align: center;
 }
 
-.ok .tilde {
-  border-color: var(--verde);
-  background: var(--verde);
-  color: #08281a;
+.vacio span {
+  color: var(--apagado);
+  margin-bottom: 8px;
 }
 
-.nombre {
-  flex: 1;
-  min-width: 0;
+.vacio svg {
+  width: 56px;
+  height: 56px;
+}
+
+.vacio h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.vacio p {
+  color: var(--tenue);
   font-size: 15px;
 }
 
-.etiqueta {
-  margin-left: 8px;
-  font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--rojo);
+/* ---------- lo que está sonando, encima de la barra ---------- */
+
+.sonando {
+  position: fixed;
+  z-index: 16;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--barra-lugar) + 8px);
+  max-width: 528px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+  background: var(--superficie-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  animation: subir 0.28s var(--llega);
 }
 
-.estado {
+.sonando .play-fila {
+  width: 62px;
+  min-height: 60px;
+}
+
+.sonando .cual {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  display: grid;
+  align-content: center;
+  text-align: left;
+}
+
+.sonando .nombre {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sonando .detalle {
+  font-variant-numeric: tabular-nums;
+}
+
+.sonando .cerrar {
   flex: none;
+  width: 52px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  color: var(--texto-2);
+}
+
+.sonando .cerrar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sonando .avance {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--relleno);
+}
+
+.sonando .avance div {
+  height: 100%;
+  background: var(--azul);
+  transform-origin: left;
+}
+
+@keyframes subir {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+/* ---------- la hoja ---------- */
+
+.velo {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.62);
+  animation: fundir 0.22s ease;
+}
+
+.velo.cerrando {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.hoja {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - var(--arriba) - 10px);
+  max-height: calc(100dvh - var(--arriba) - 10px);
+  border-radius: 28px 28px 0 0;
+  background: var(--hoja);
+  animation: subir-hoja 0.36s var(--llega);
+  transition: transform 0.22s var(--llega);
+}
+
+.cerrando .hoja {
+  transform: translateY(100%);
+}
+
+@keyframes subir-hoja {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fundir {
+  from {
+    opacity: 0;
+  }
+}
+
+/* De acá se agarra para bajarla: el cuerpo scrollea. */
+.agarre {
+  flex: none;
+  touch-action: none;
+}
+
+.manija {
+  width: 36px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: 999px;
+  background: var(--relleno-2);
+}
+
+.cabeza-hoja {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 14px;
+}
+
+.cabeza-hoja h2 {
+  grid-area: 1 / 2;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.redondo {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--relleno);
+  color: var(--texto-2);
+}
+
+/* Se ve de 36, pero se toca desde más lejos. */
+.redondo::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  bottom: -6px;
+  left: -6px;
+}
+
+.redondo:active {
+  background: var(--relleno-2);
+}
+
+.redondo.volver {
+  grid-area: 1 / 1;
+}
+
+.redondo.cerrar {
+  grid-area: 1 / 3;
+  justify-self: end;
+}
+
+.redondo svg {
+  width: 19px;
+  height: 19px;
+}
+
+.cuerpo-hoja {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px calc(var(--abajo) + 20px);
+}
+
+.cuerpo-hoja .grupo {
+  margin-bottom: 16px;
+}
+
+.cuerpo-hoja .grupo:last-child {
+  margin-bottom: 0;
+}
+
+.paso {
+  animation: volver 0.24s var(--llega) backwards;
+}
+
+.paso.adentro {
+  animation-name: adentro;
+}
+
+/* La primera vez no: la hoja ya viene subiendo. */
+.hoja:not(:has(.volver)) .paso {
+  animation: none;
+}
+
+@keyframes adentro {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+.portada {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 4px 12px 20px;
+  text-align: center;
+}
+
+.portada .cuadradito {
+  margin-bottom: 6px;
+}
+
+.portada h3 {
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.portada p {
+  max-width: 38ch;
+  color: var(--texto-2);
+  font-size: 15px;
+}
+
+.portada .ayuda {
+  margin-top: 6px;
+  color: var(--naranja-claro);
+  font-size: 14px;
+}
+
+/* ---------- el reproductor ---------- */
+
+.reproductor {
+  padding: 0 4px 24px;
+}
+
+.barra {
+  position: relative;
+  height: 40px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.barra:focus-visible {
+  border-radius: 10px;
+}
+
+.pista {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 17px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--relleno-2);
+  overflow: hidden;
+  transition: transform 0.2s var(--llega);
+}
+
+.tomada .pista {
+  transform: scaleY(1.7);
+}
+
+.lleno {
+  height: 100%;
+  background: var(--azul);
+}
+
+.riel {
+  position: absolute;
+  top: 20px;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+/* Sonando, la posición llega cada 250 ms: en el medio se desliza pareja. */
+.fluida .lleno,
+.fluida .riel {
+  transition: transform 0.25s linear;
+}
+
+.perilla {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s var(--resorte);
+}
+
+.tomada .perilla {
+  transform: scale(1.3);
+}
+
+.tiempos {
+  display: flex;
+  justify-content: space-between;
+  color: var(--tenue);
   font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.controles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 6px;
+}
+
+.controles button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform 0.22s var(--resorte);
+}
+
+.controles button:active {
+  transform: scale(0.9);
+}
+
+.controles .play {
+  width: 72px;
+  height: 72px;
+  background: var(--texto);
+  color: var(--bg);
+}
+
+.controles .play svg {
+  width: 32px;
+  height: 32px;
+}
+
+.controles .saltar {
+  width: 56px;
+  height: 56px;
+}
+
+.controles .saltar svg {
+  width: 36px;
+  height: 36px;
+}
+
+/* ---------- la historia de una grabación ---------- */
+
+.historia {
+  list-style: none;
+  margin: 0;
+  padding: 14px 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.historia li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 22px;
+  font-size: 15px;
+}
+
+.historia li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gris);
+}
+
+.historia li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: -17px;
+  left: 4px;
+  border-left: 1px solid var(--linea);
+}
+
+.historia .inicio::before {
+  background: var(--verde);
+}
+
+.historia .fin::before {
+  background: var(--rojo);
+}
+
+.historia .retomada::before,
+.historia .cortada::before,
+.historia .apagado::before,
+.historia .error::before {
+  background: var(--naranja-claro);
+}
+
+.historia span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.historia em {
+  display: block;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--naranja-claro);
+}
+
+.historia .reanudada em,
+.historia .fin em {
   color: var(--tenue);
 }
 
-.ok .estado {
-  color: var(--verde);
+.historia time {
+  flex: none;
+  color: var(--tenue);
+  font-size: 13px;
+  line-height: 21px;
+  font-variant-numeric: tabular-nums;
 }
 
-.detalle {
-  padding: 0 0 16px 34px;
-}
-
-.detalle p {
-  margin: 0 0 10px;
-  color: var(--texto-2);
-  font-size: 14px;
-}
-
-.detalle .ayuda {
-  color: var(--ambar);
-}
-
-.acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
+/* ---------- botones y campos ---------- */
 
 .boton {
-  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
   padding: 0 16px;
-  border-radius: 10px;
-  background: var(--texto);
-  color: var(--bg);
-  font-size: 14px;
-  font-weight: 600;
+  border-radius: 999px;
+  background: var(--relleno);
+  font-size: 16px;
+  font-weight: 650;
+  transition: transform 0.2s var(--llega);
 }
 
-.boton.secundario {
-  background: var(--panel-2);
+.boton:active {
+  transform: scale(0.97);
+}
+
+.boton.lleno {
+  background: var(--azul);
+  color: #fff;
+}
+
+.boton.lleno:disabled {
+  background: var(--relleno);
+  color: var(--apagado);
+}
+
+.botonera {
+  display: grid;
+  gap: 8px;
+}
+
+.campo {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: var(--relleno);
   color: var(--texto);
-  border: 1px solid var(--borde);
+  font: inherit; /* 16px: así el teclado no hace zoom */
+  outline: none;
 }
 
-.boton.peligro-suave {
-  color: var(--rojo);
+.campo::placeholder {
+  color: var(--tenue);
 }
 
-.boton:disabled {
-  opacity: 0.75;
+.campo:focus {
+  border-color: var(--azul);
+}
+
+form .boton {
+  margin-top: 18px;
+}
+
+.progreso {
+  height: 4px;
+  margin: 0 16px 14px 58px;
+  border-radius: 999px;
+  background: var(--relleno-2);
+  overflow: hidden;
+}
+
+.progreso div {
+  height: 100%;
+  background: var(--violeta);
+  transform-origin: left;
+  transition: transform 0.4s ease;
 }
 
 .girando {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin-right: 6px;
-  vertical-align: -2px;
+  display: block;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  border: 2px solid currentColor;
+  border: 2px solid var(--tenue);
   border-right-color: transparent;
-  animation: girar 0.7s linear infinite;
+  animation: girar 0.8s linear infinite;
 }
 
 @keyframes girar {
@@ -836,771 +1595,129 @@ h2 {
   }
 }
 
-.boton.peligro {
-  background: var(--rojo-hondo);
-  color: #fff;
-}
+/* ---------- la alerta ---------- */
 
-.boton:active {
-  transform: scale(0.97);
-}
-
-/* ---------- grabaciones ---------- */
-
-.resumen-grabaciones {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding: 0 4px;
-  color: var(--texto-2);
-  font-size: 14px;
-}
-
-/* Los días que no están en pantalla no se calculan ni se pintan hasta que se
-   acercan: con cien grabaciones, mostrar la pestaña tardaba el doble. El
-   tamaño de reserva lo recuerda el navegador apenas cada día se dibuja una vez. */
-.panel.dia {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 240px;
-}
-
-.titulo-dia {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--borde);
-}
-
-.titulo-dia h2 {
-  font-size: 19px;
-}
-
-.fecha-dia {
-  flex: 1;
-  min-width: 0;
-  color: var(--texto-2);
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.total-dia {
-  flex: none;
-  color: var(--tenue);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.cuando {
-  font-variant-numeric: tabular-nums;
-}
-
-.hasta {
-  color: var(--texto-2);
-  font-weight: 450;
-}
-
-.libre {
-  color: var(--tenue);
-  font-size: 13px;
-}
-
-.vacio,
-.aviso-lista {
-  margin: 12px 0 0;
-  color: var(--tenue);
-  font-size: 14px;
-}
-
-.aviso-lista {
-  color: var(--texto-2);
-}
-
-.lista {
-  margin-top: 6px;
-}
-
-.lista .fila {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 12px 0;
-}
-
-.cuando {
-  font-size: 15px;
-  font-weight: 550;
-}
-
-.vivo {
-  margin-left: 8px;
-  font-size: 11px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--rojo);
-}
-
-.datos {
-  color: var(--tenue);
-  font-size: 13.5px;
-}
-
-.cortes {
-  color: var(--ambar);
-}
-
-.abierta {
-  padding: 2px 0 16px;
-  display: grid;
-  gap: 14px;
-}
-
-/* Las tres acciones en una fila; "Guardar en Música" lleva más lugar. */
-.abierta .acciones {
-  display: grid;
-  grid-template-columns: 1fr 1.6fr 1fr;
-  gap: 8px;
-  margin: 0;
-}
-
-.abierta .acciones .boton {
-  min-height: 44px;
-  padding: 0 8px;
-  white-space: nowrap;
-}
-
-.abierta .acciones:has(> :nth-child(2):last-child) {
-  grid-template-columns: 1fr 1.6fr;
-}
-
-/* ---------- el reproductor ---------- */
-
-.reproductor {
-  padding: 14px 14px 10px;
-  border-radius: 14px;
-  background: var(--panel-2);
-}
-
-.controles {
-  display: flex;
+.velo.medio {
+  z-index: 60;
   align-items: center;
-  justify-content: center;
-  gap: 26px;
-  margin-bottom: 10px;
+  padding: 24px;
 }
 
-.controles button {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-}
-
-.controles .play {
-  width: 56px;
-  height: 56px;
-  background: var(--texto);
-  color: var(--bg);
-}
-
-.controles .play svg {
-  width: 26px;
-  height: 26px;
-}
-
-.controles .saltar {
-  width: 44px;
-  height: 44px;
-  color: var(--texto-2);
-}
-
-.controles .saltar svg {
-  width: 28px;
-  height: 28px;
-}
-
-.controles button:active {
-  transform: scale(0.92);
-}
-
-.barra {
-  position: relative;
-  height: 32px;
-  touch-action: none;
-  cursor: pointer;
-  outline: none;
-}
-
-.pista {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
-  background: var(--borde);
-  overflow: hidden;
-}
-
-.lleno {
-  height: 100%;
-  background: var(--texto);
-}
-
-.perilla {
-  position: absolute;
-  top: 50%;
-  width: 16px;
-  height: 16px;
-  margin: -8px 0 0 -8px;
-  border-radius: 50%;
-  background: var(--texto);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  transition: transform 0.12s ease;
-}
-
-.barra:active .perilla {
-  transform: scale(1.35);
-}
-
-.barra:focus-visible .perilla {
-  outline: 2px solid var(--texto);
-  outline-offset: 3px;
-}
-
-.tiempos {
-  display: flex;
-  justify-content: space-between;
-  color: var(--tenue);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---------- detalle ---------- */
-
-.ver-detalle {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  color: var(--texto-2);
-  font-size: 14px;
-  font-weight: 550;
-}
-
-.flecha {
-  width: 7px;
-  height: 7px;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 0.2s ease;
-}
-
-.flecha.arriba {
-  transform: translateY(2px) rotate(-135deg);
-}
-
-.detalle-grabacion {
-  display: grid;
-  gap: 8px;
-  animation: aparecer 0.2s ease;
-}
-
-.detalle-grabacion h3 {
-  margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--tenue);
-}
-
-.resumen-cortes {
-  margin: 0;
-  color: var(--ambar);
-  font-size: 14px;
-}
-
-.partes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.partes li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  font-size: 14px;
-  color: var(--texto-2);
-}
-
-.partes li + li {
-  border-top: 1px solid var(--borde);
-}
-
-.enlace {
-  color: var(--texto);
-  font-size: 13.5px;
-  font-weight: 600;
-  min-height: 36px;
-}
-
-@keyframes aparecer {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-.eventos {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--panel-2);
-  font-size: 13px;
-  display: grid;
-  gap: 6px;
-}
-
-.eventos li {
-  display: flex;
-  gap: 10px;
-  color: var(--texto-2);
-}
-
-.eventos time {
-  flex: none;
-  color: var(--tenue);
-  font-variant-numeric: tabular-nums;
-  min-width: 9.5em;
-}
-
-.eventos .retomada span,
-.eventos .cortada span,
-.eventos .error span {
-  color: var(--ambar);
-}
-
-/* ---------- entradas de audio ---------- */
-
-.entradas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.entrada {
+.alerta {
   width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--borde);
-  background: var(--panel-2);
-  text-align: left;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.entrada.elegida {
-  border-color: var(--texto-2);
-  background: #232a30;
-}
-
-.entrada .radio {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  border-radius: 50%;
-  border: 2px solid var(--tenue);
-  display: grid;
-  place-items: center;
-}
-
-.entrada.elegida .radio {
-  border-color: var(--texto);
-}
-
-.entrada.elegida .radio::after {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--texto);
-}
-
-.texto-entrada {
-  display: grid;
-  gap: 3px;
-  min-width: 0;
-}
-
-.nombre-entrada,
-.nombre-actual {
-  font-size: 15px;
-  font-weight: 550;
-}
-
-.detalle-entrada {
-  color: var(--tenue);
-  font-size: 13px;
-}
-
-.chapa {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  vertical-align: 1px;
-  background: var(--verde-suave);
-  color: var(--verde);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-}
-
-.chapa.en-uso {
-  background: var(--rojo-suave);
-  color: var(--rojo);
-}
-
-.en-vivo-entrada {
-  width: 100%;
-  display: grid;
-  gap: 8px;
-  margin-top: 6px;
-  text-align: left;
-}
-
-.fila-entrada {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--panel-2);
-}
-
-.icono-entrada {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--rojo-suave);
-  color: var(--rojo);
-}
-
-.icono-entrada svg {
-  width: 18px;
-  height: 18px;
-}
-
-.cual {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-}
-
-.rotulo-chico {
-  color: var(--tenue);
-  font-size: 12px;
-}
-
-.fila-entrada .boton {
-  flex: none;
-}
-
-.cambio-entrada {
-  width: 100%;
-  text-align: left;
-  animation: aparecer 0.25s ease;
-}
-
-.modal .entradas {
-  margin-bottom: 16px;
-  max-height: 55vh;
-  overflow-y: auto;
-}
-
-.botones-modal.uno {
-  grid-template-columns: 1fr;
-}
-
-/* ---------- NoteX ---------- */
-
-.filtro {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--panel);
-  border: 1px solid var(--borde);
-}
-
-.filtro button {
-  min-height: 38px;
-  border-radius: 10px;
-  color: var(--texto-2);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.filtro button.activo {
-  background: var(--panel-2);
-  color: var(--texto);
-}
-
-.ajena .cuando {
-  color: var(--texto-2);
-}
-
-.marca-notex {
-  flex: none;
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #2d2a52;
-  color: #b9b2ff;
-  font-size: 11.5px;
-  font-weight: 750;
-  letter-spacing: 0.02em;
-}
-
-.cuenta-notex {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 4px;
-  font-size: 14px;
-  color: var(--texto-2);
-}
-
-.cuenta-notex .quien {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.notex-conectar .fila {
-  min-height: 44px;
-  padding: 0;
-}
-
-.notex-conectar .detalle {
-  padding: 8px 0 0;
-}
-
-.notex-conectar code {
-  font-size: 13px;
-  color: var(--texto);
-}
-
-.campo {
-  width: 100%;
-  min-height: 46px;
-  padding: 0 14px;
-  margin-bottom: 10px;
-  border-radius: 12px;
-  border: 1px solid var(--borde);
-  background: var(--panel-2);
-  color: var(--texto);
-  font: inherit;
-  font-size: 16px; /* 16px: así el teclado no hace zoom */
-}
-
-.campo:focus {
-  outline: none;
-  border-color: var(--texto-2);
-}
-
-.nombre-notex {
-  font-size: 14px;
-  font-weight: 550;
-  color: #cfcaff;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.etiqueta-notex {
-  font-size: 12.5px;
-  color: #b9b2ff;
-}
-
-.etiqueta-notex.error,
-.etiqueta-notex.borrada {
-  color: var(--ambar);
-}
-
-.seccion-notex {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgba(45, 42, 82, 0.45);
-  border: 1px solid rgba(185, 178, 255, 0.15);
-}
-
-.seccion-notex .acciones {
-  margin: 0;
-}
-
-.titulo-notex {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.nota-notex {
-  margin: 0;
-  color: var(--texto-2);
-  font-size: 13.5px;
-}
-
-.error-notex {
-  color: var(--ambar);
-}
-
-.progreso-notex {
-  width: 100%;
-  display: grid;
-  gap: 6px;
-  font-size: 13.5px;
-  color: var(--texto-2);
-}
-
-.barra-progreso {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--borde);
-  overflow: hidden;
-}
-
-.barra-progreso div {
-  height: 100%;
-  background: #b9b2ff;
-  transition: width 0.4s ease;
-}
-
-/* ---------- modal de borrar ---------- */
-
-.velo {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: grid;
-  align-items: end;
-  padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
-  background: rgba(0, 0, 0, 0.6);
-  animation: velo 0.2s ease;
-}
-
-.modal {
-  width: 100%;
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 22px 20px 18px;
+  max-width: 300px;
+  padding-top: 22px;
   border-radius: 22px;
-  background: var(--panel);
-  border: 1px solid var(--borde);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  animation: subir 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  background: var(--hoja-grupo);
+  text-align: center;
+  overflow: hidden;
+  animation: llega-alerta 0.22s var(--llega);
 }
 
-.modal h3 {
-  margin: 0 0 8px;
-  font-size: 19px;
+@keyframes llega-alerta {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
 }
 
-.modal p {
-  margin: 0 0 20px;
+.alerta h2 {
+  margin: 0 20px 4px;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.alerta p {
+  margin: 0 20px;
   color: var(--texto-2);
-  font-size: 15px;
+  font-size: 14px;
 }
 
-.botones-modal {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+.botones-alerta {
+  display: flex;
+  margin-top: 20px;
+  border-top: 1px solid var(--linea);
 }
 
-.botones-modal .boton {
+.botones-alerta.invertida {
+  flex-direction: row-reverse;
+}
+
+.botones-alerta button {
+  flex: 1;
   min-height: 48px;
-  font-size: 15px;
+  color: var(--azul-claro);
+  font-size: 16px;
+  font-weight: 500;
 }
 
-@keyframes velo {
-  from {
-    opacity: 0;
-  }
+.botones-alerta:not(.invertida) button + button,
+.botones-alerta.invertida button:first-child {
+  border-left: 1px solid var(--linea);
 }
 
-@keyframes subir {
-  from {
-    opacity: 0;
-    transform: translateY(24px) scale(0.98);
-  }
+.botones-alerta button:active {
+  background: var(--relleno);
 }
 
-/* ---------- el cartel de "guardada" ---------- */
+.botones-alerta button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+.botones-alerta .si {
+  font-weight: 650;
+}
+
+.botones-alerta .peligro {
+  color: var(--rojo-claro);
+}
+
+/* ---------- el cartel (arriba, como los avisos del iPhone: no tapa los botones) ---------- */
 
 .cartel {
   position: fixed;
-  z-index: 30;
+  z-index: 70;
   left: 16px;
   right: 16px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); /* encima de la barra */
+  top: calc(var(--arriba) + 8px);
   max-width: 480px;
   margin: 0 auto;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: #f4f7f8;
-  color: #0e1215;
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: #3d4149;
   font-size: 15px;
-  font-weight: 600;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-  animation: cartel-entra 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+  font-weight: 500;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  animation: bajar 0.3s var(--llega);
+}
+
+@keyframes bajar {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
 }
 
 .cartel.saliendo {
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.24s ease, transform 0.24s ease;
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateY(-20px);
 }
 
 .sello {
   flex: none;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--verde);
   color: #fff;
-  font-weight: 800;
-  animation: sello 0.5s 0.1s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  font-weight: 700;
 }
 
 .cartel.mal .sello {
@@ -1608,50 +1725,19 @@ h2 {
 }
 
 .sello svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 24;
-  stroke-dashoffset: 24;
-  animation: tildar 0.35s 0.35s ease-out forwards;
-}
-
-@keyframes cartel-entra {
-  from {
-    opacity: 0;
-    transform: translateY(40px) scale(0.96);
-  }
-}
-
-@keyframes sello {
-  from {
-    transform: scale(0);
-  }
-}
-
-@keyframes tildar {
-  to {
-    stroke-dashoffset: 0;
-  }
+  width: 16px;
+  height: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .luz,
-  .punto-vivo,
   .vista,
-  .boton-grabar .aro,
-  .modal,
+  .paso,
+  .hoja,
+  .alerta,
   .cartel,
-  .sello {
+  .sonando,
+  .detener .disco {
     animation: none;
   }
-  .sello svg {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
-
 }

@@ -27,7 +27,9 @@ import android.util.Log;
 import androidx.core.content.ContextCompat;
 
 import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.ByteBuffer;
 
@@ -247,7 +249,9 @@ public class GrabadoraService extends Service {
 
         if (Estado.primeraVez(this)) {
             Estado.evento(this, id, "inicio", null, 0);
+            ondaDesdeCero();
         } else {
+            leerOnda();
             long hueco = System.currentTimeMillis() - Estado.ultimoLatido(this);
             Estado.evento(this, id, "retomada", motivo, Math.max(0, hueco));
         }
@@ -405,6 +409,7 @@ public class GrabadoraService extends Service {
                             // Lo grabado hasta acá, al disco ya.
                             out.flush();
                             fos.getFD().sync();
+                            guardarOnda();
                             nivel = 0f;
                         }
                     }
@@ -473,6 +478,7 @@ public class GrabadoraService extends Service {
                 if (ahora - ultimoSync > SYNC_MS) {
                     out.flush();
                     fos.getFD().sync();
+                    if (!enPausa) guardarOnda();
                     ultimoSync = ahora;
                 }
                 if (ahora - inicioParte > PARTE_MS && !enPausa) {
@@ -575,13 +581,59 @@ public class GrabadoraService extends Service {
     private static final int HISTORIAL = 256;
     private static final float[] historial = new float[HISTORIAL];
     private static long muestrasNivel = 0;
+    private static long primeraMuestra = 0; // donde empieza esta grabación: lo de antes era de otra
 
-    /** Las muestras de volumen desde `desde` (como mucho las últimas 256), y el número de la próxima. */
+    private static void ondaDesdeCero() {
+        synchronized (historial) {
+            primeraMuestra = muestrasNivel;
+        }
+    }
+
+    // La onda también va al disco (1 KB, junto con cada sync): si Android mata el
+    // proceso o se actualiza la app, al retomar se sigue viendo llena. Es solo un
+    // dibujo: si algo falla, no se toca la grabación.
+    private File archivoOnda() {
+        return new File(Estado.carpeta(this, id), "onda.bin");
+    }
+
+    private void guardarOnda() {
+        float[] v = nivelesDesde(0, new long[1]);
+        ByteBuffer b = ByteBuffer.allocate(v.length * 4);
+        for (float f : v) b.putFloat(f);
+        try (FileOutputStream o = new FileOutputStream(archivoOnda())) {
+            o.write(b.array());
+        } catch (Exception e) {
+            Log.w(TAG, "guardar la onda", e);
+        }
+    }
+
+    private void leerOnda() {
+        synchronized (historial) {
+            if (muestrasNivel > primeraMuestra) return; // el proceso siguió vivo: ya está
+            File f = archivoOnda();
+            if (!f.exists()) return;
+            try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
+                for (long n = Math.min(HISTORIAL, f.length() / 4); n > 0; n--) {
+                    historial[(int) (muestrasNivel % HISTORIAL)] = in.readFloat();
+                    muestrasNivel++;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "leer la onda", e);
+            }
+        }
+    }
+
+    /**
+     * Las muestras de volumen desde `desde` (como mucho las últimas 256), y el
+     * número de la próxima. Con -1 (recién se abre la app), todas las que haya.
+     */
     static float[] nivelesDesde(long desde, long[] proxima) {
         synchronized (historial) {
             long fin = muestrasNivel;
-            long ini = Math.max(Math.max(0, desde), fin - HISTORIAL);
-            if (desde < 0) ini = fin; // la primera vez: solo el número, para arrancar de ahí
+            // Un número que todavía no existe es de antes de que el proceso se
+            // reiniciara (y volviera a contar de cero): también van todas.
+            if (desde > fin) desde = 0;
+            long ini = Math.max(Math.max(primeraMuestra, desde), fin - HISTORIAL);
             float[] r = new float[(int) (fin - ini)];
             for (long k = ini; k < fin; k++) r[(int) (k - ini)] = historial[(int) (k % HISTORIAL)];
             proxima[0] = fin;

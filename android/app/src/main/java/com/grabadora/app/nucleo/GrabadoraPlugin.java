@@ -123,6 +123,17 @@ public class GrabadoraPlugin extends Plugin {
         call.resolve(aJS(Canal.llamar(getContext(), "reanudar")));
     }
 
+    /** Prender o apagar uno de los avisos de la app: "entrada" o "alerta". */
+    @PluginMethod
+    public void ponerAviso(PluginCall call) {
+        String cual = call.getString("cual", "");
+        if (!Estado.AVISO_ENTRADA.equals(cual) && !Estado.AVISO_ALERTA.equals(cual)) {
+            call.reject("aviso desconocido");
+            return;
+        }
+        call.resolve(aJS(Canal.llamar(getContext(), "aviso", cual + (call.getBoolean("si", true) ? ":si" : ":no"))));
+    }
+
     @PluginMethod
     public void estado(PluginCall call) {
         // Con `desde`, trae también las muestras de volumen nuevas (para la onda).
@@ -155,6 +166,8 @@ public class GrabadoraPlugin extends Plugin {
         r.put("pausaDesde", b.getLong("pausaDesde"));
         r.put("pausadoMs", b.getLong("pausadoMs"));
         r.put("nivel", b.getFloat("nivel"));
+        r.put("avisoEntrada", b.getBoolean("avisoEntrada", true));
+        r.put("avisoAlerta", b.getBoolean("avisoAlerta", true));
         r.put("mudoMs", b.getLong("mudoMs"));
         r.put("problema", b.getString("problema"));
         r.put("elegida", b.getString("elegida"));
@@ -207,11 +220,12 @@ public class GrabadoraPlugin extends Plugin {
         Context c = getContext();
         JSObject r = new JSObject();
         r.put("microfono", ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED);
-        // El permiso, y además que no estén apagadas las notificaciones de la app
-        // ni el canal de la grabación: si lo están, no hay forma de mostrarla.
+        // El permiso, y que las notificaciones de la app no estén apagadas. La fija
+        // de "grabando" va aparte: ocultarla es una elección, no una falta.
         r.put("avisos", (Build.VERSION.SDK_INT < 33
             || ContextCompat.checkSelfPermission(c, "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED)
-            && Avisos.visibles(c));
+            && c.getSystemService(NotificationManager.class).areNotificationsEnabled());
+        r.put("avisoGrabando", Avisos.visibles(c));
         r.put("bateria", c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName()));
         r.put("superponer", Settings.canDrawOverlays(c));
         r.put("alarmas", Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms());
@@ -254,6 +268,15 @@ public class GrabadoraPlugin extends Plugin {
                 break;
             case "avisos":
                 intentos = new Intent[] {
+                    new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName()),
+                };
+                break;
+            case "avisoGrabando":
+                Avisos.canales(c); // si nunca se grabó, el canal todavía no existe
+                intentos = new Intent[] {
+                    new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, Avisos.CANAL_GRABANDO),
                     new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.getPackageName()),
                 };
                 break;
@@ -442,10 +465,15 @@ public class GrabadoraPlugin extends Plugin {
 
     @PluginMethod
     public void reproducir(PluginCall call) {
+        String id = call.getString("id", "");
+        if (id.equals(enCurso())) {
+            call.reject("Se puede escuchar cuando la detengas");
+            return;
+        }
         try {
             // getLong de Capacitor devuelve el valor por defecto si el número llega como
             // Integer (cualquier cosa menor a ~24 días en ms): se lee directo del JSON.
-            Reproductor.ir(getContext(), call.getString("id"), call.getData().optLong("desdeMs", 0L), call.getBoolean("sonar", true));
+            Reproductor.ir(getContext(), id, call.getData().optLong("desdeMs", 0L), call.getBoolean("sonar", true));
             estadoReproduccion(call);
         } catch (Exception e) {
             call.reject("No se pudo reproducir: " + e.getMessage());

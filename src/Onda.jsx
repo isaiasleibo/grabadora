@@ -1,26 +1,37 @@
 import { useEffect, useRef } from 'react';
 
-const BARRAS = 60;
+export const BARRAS = 60;
 const MUESTRA_MS = 32; // el grabador da una muestra cada 32 ms (cada lectura del micrófono)
 const AGRUPAR = 3; // cada barra junta 3 muestras: avanza cada 96 ms y se ve más tranquila
 const PASO_MS = MUESTRA_MS * AGRUPAR;
 const COLCHON = 2; // barras guardadas para no quedarse sin nada que dibujar
 const GANANCIA = 2.0; // cuánto crece la barra con el volumen (más bajo = menos sensible)
+const ATRASO = 45; // con más muestras sin dibujar que estas, no vale la pena animarlas
+
+/** Entra una barra por la derecha: el promedio (cuadrático) del volumen de sus muestras. */
+function correr(barras, q) {
+  let suma = 0;
+  for (const v of q.splice(0, AGRUPAR)) suma += v * v;
+  barras.copyWithin(0, 1);
+  barras[BARRAS - 1] = Math.sqrt(suma / AGRUPAR);
+}
 
 /**
  * La onda: las muestras de volumen llegan del grabador de a tandas (cada vez que
  * se le pregunta) y se van dibujando de a una, a ritmo parejo, corriéndose de a
  * poco cuadro a cuadro. Si se juntan muchas, va un poco más rápido; si faltan,
  * más lento, en vez de trabarse.
+ *
+ * Lo dibujado vive afuera (`onda.barras`, en App): al volver a la pestaña o a la
+ * app la onda ya está llena, y lo que se juntó mientras tanto entra de una.
  */
-export default function Onda({ cola }) {
+export default function Onda({ onda }) {
   const lienzo = useRef(null);
 
   useEffect(() => {
     const cv = lienzo.current;
     const ctx = cv.getContext('2d');
     const color = getComputedStyle(cv).getPropertyValue('--rojo').trim() || '#ff4d4f';
-    const barras = new Float32Array(BARRAS);
     let acumulado = 0;
     let antes = performance.now();
     let pedido = 0;
@@ -36,21 +47,21 @@ export default function Onda({ cola }) {
     const cuadro = (ahora) => {
       const dt = Math.min(100, ahora - antes);
       antes = ahora;
-      const q = cola.current;
+      const { barras, cola: q } = onda.current;
+      if (q.length > ATRASO) {
+        // Recién abierta, o vuelve de otro lado: se pone al día sin animar.
+        while (q.length >= (COLCHON + 1) * AGRUPAR) correr(barras, q);
+        acumulado = 0;
+      }
       const listas = Math.floor(q.length / AGRUPAR);
       // Más rápido si sobran barras, más lento si escasean.
       const ritmo = Math.max(0.6, Math.min(2, 1 + (listas - COLCHON) * 0.15));
       if (listas > 0) acumulado += dt * ritmo;
       while (acumulado >= PASO_MS && q.length >= AGRUPAR) {
         acumulado -= PASO_MS;
-        // El volumen de la barra: el promedio (cuadrático) de sus muestras.
-        let suma = 0;
-        for (const v of q.splice(0, AGRUPAR)) suma += v * v;
-        barras.copyWithin(0, 1);
-        barras[BARRAS - 1] = Math.sqrt(suma / AGRUPAR);
+        correr(barras, q);
       }
       if (q.length < AGRUPAR) acumulado = Math.min(acumulado, PASO_MS * 0.9);
-      if (q.length > 60) q.splice(0, q.length - COLCHON * AGRUPAR); // muy atrasada (volvió de otra app): al día
 
       const W = cv.width;
       const H = cv.height;
@@ -78,7 +89,7 @@ export default function Onda({ cola }) {
       cancelAnimationFrame(pedido);
       window.removeEventListener('resize', medir);
     };
-  }, [cola]);
+  }, [onda]);
 
   return (
     <div className="onda" aria-hidden="true">

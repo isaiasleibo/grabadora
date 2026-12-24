@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El fondo (bg) de src/styles.css -->
+    <color name="fondo">#141519</color>
+</resources>

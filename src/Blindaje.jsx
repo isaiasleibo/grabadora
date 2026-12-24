@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import { grabadora } from './lib/grabadora.js';
+import { Fila, Grupo, Hoja } from './ui.jsx';
+import { IconoEscudo, IconoTilde } from './Iconos.jsx';
 
 /**
  * Cada ajuste del teléfono que ayuda a que la grabación no se corte, con su
@@ -15,7 +17,7 @@ const GENERALES = [
   {
     k: 'avisos',
     titulo: 'Notificaciones',
-    texto: 'Android exige una notificación fija para dejar el micrófono abierto. Si la deslizás, vuelve sola al instante; lo único que la esconde es apagar las notificaciones de la app (o el canal "Grabación en curso") en los ajustes, y eso se marca acá.',
+    texto: 'Para avisarte si la grabación se frena y hace falta un toque para retomarla. Cuáles se ven se elige en Ajustes, en Notificaciones.',
     clave: true,
   },
   {
@@ -105,7 +107,7 @@ export function useManual() {
   return [manual, marcar];
 }
 
-/** Todas las protecciones con su estado. La usa también la barra de abajo para avisar qué falta. */
+/** Todas las protecciones con su estado. La usan también Grabar y la barra de abajo para avisar qué falta. */
 export function itemsBlindaje(p, manual) {
   if (!p) return [];
   return [
@@ -114,8 +116,12 @@ export function itemsBlindaje(p, manual) {
   ];
 }
 
-export default function Blindaje({ protecciones: p, manual, marcar, onCambio }) {
-  const [abierto, setAbierto] = useState(null);
+/** De qué color va el escudo: verde si está todo, naranja si falta algo, rojo si falta algo clave. */
+export const colorBlindaje = (faltan, faltanClave) => (faltanClave ? 'rojo' : faltan ? 'naranja' : 'verde');
+
+/** La hoja de Ajustes: la lista de protecciones y, en otro paso, cada una con su botón. */
+export default function HojaBlindaje({ protecciones: p, manual, marcar, onCambio, onCerrar }) {
+  const [abierta, setAbierta] = useState(null);
 
   if (!p) return null;
 
@@ -132,65 +138,77 @@ export default function Blindaje({ protecciones: p, manual, marcar, onCambio }) 
   }
 
   const items = itemsBlindaje(p, manual);
-  const listos = items.filter((i) => i.ok).length;
+  const faltan = items.filter((i) => !i.ok).length;
   const faltanClave = items.filter((i) => i.clave && !i.ok).length;
+  const uno = items.find((i) => i.k === abierta);
+
+  const grupo = (titulo, cuales, pie) =>
+    cuales.length > 0 && (
+      <Grupo titulo={titulo} pie={pie}>
+        {cuales.map((i) => (
+          <Fila
+            key={i.k}
+            icono={i.ok ? <IconoTilde /> : <b>!</b>}
+            color={i.ok ? 'verde' : i.clave ? 'rojo' : 'naranja'}
+            nombre={i.titulo}
+            valor={i.ok ? (i.manual ? 'Hecho' : 'Listo') : 'Falta'}
+            ir
+            onClick={() => setAbierta(i.k)}
+          />
+        ))}
+      </Grupo>
+    );
 
   return (
-    <section className="panel blindaje">
-      <div className="titulo-seccion">
-        <h2>Protecciones</h2>
-        <span className={`marcador ${listos === items.length ? 'completo' : faltanClave ? 'flojo' : ''}`}>
-          {listos} de {items.length}
-        </span>
-      </div>
-      <p className="bajada">
-        {listos === items.length
-          ? 'Está todo prendido. Lo único que la frena es que la detengas vos (o "Forzar detención" en los ajustes de Android).'
-          : faltanClave
-            ? `${faltanClave === 1 ? 'Falta 1 protección clave' : `Faltan ${faltanClave} protecciones clave`}: sin ${faltanClave === 1 ? 'ella' : 'ellas'} la grabación puede cortarse.`
-            : 'Lo clave está. Lo que falta la hace todavía más difícil de frenar.'}
-      </p>
-
-      <ul className="protecciones">
-        {items.map((i, n) => (
-          <li key={i.k} className={i.ok ? 'ok' : ''}>
-            {p.xiaomi && n === GENERALES.length && <div className="separador">Propio de {p.fabricante}</div>}
-            <button className="fila" onClick={() => setAbierto(abierto === i.k ? null : i.k)} aria-expanded={abierto === i.k}>
-              <span className="tilde" aria-hidden="true">
-                {i.ok ? '✓' : ''}
-              </span>
-              <span className="nombre">
-                {i.titulo}
-                {i.clave && !i.ok && <span className="etiqueta">clave</span>}
-              </span>
-              <span className="estado">{i.ok ? (i.manual ? 'Hecho' : 'Listo') : 'Falta'}</span>
-            </button>
-            {abierto === i.k && (
-              <div className="detalle">
-                <p>{i.texto}</p>
-                {i.ayuda && <p className="ayuda">{i.ayuda}</p>}
-                <div className="acciones">
-                  {!i.sinBoton && (!i.ok || i.manual) && (
-                    <button className="boton" onClick={() => activar(i.k)}>
-                      Abrir ajuste
-                    </button>
-                  )}
-                  {i.ayuda && (
-                    <button className="boton secundario" onClick={() => grabadora.abrir({ cual: 'app' })}>
-                      Ajustes de la app
-                    </button>
-                  )}
-                  {i.manual && (
-                    <button className="boton secundario" onClick={() => marcar(i.k)}>
-                      {i.ok ? 'Desmarcar' : 'Ya lo hice'}
-                    </button>
-                  )}
-                </div>
-              </div>
+    <Hoja titulo={uno ? uno.titulo : 'Blindaje'} paso={uno?.k || ''} onVolver={uno ? () => setAbierta(null) : undefined} onCerrar={onCerrar}>
+      {uno ? (
+        <>
+          <div className="portada">
+            <span className="cuadradito grande" style={{ background: `var(--${uno.ok ? 'verde' : uno.clave ? 'rojo' : 'naranja'})` }}>
+              {uno.ok ? <IconoTilde /> : <b>!</b>}
+            </span>
+            <h3>{uno.ok ? (uno.manual ? 'Hecho' : 'Está prendido') : 'Falta prenderlo'}</h3>
+            <p>{uno.texto}</p>
+            {uno.ayuda && !uno.ok && <p className="ayuda">{uno.ayuda}</p>}
+          </div>
+          <div className="botonera">
+            {!uno.sinBoton && (!uno.ok || uno.manual) && (
+              <button className="boton lleno" onClick={() => activar(uno.k)}>
+                Abrir ajuste
+              </button>
             )}
-          </li>
-        ))}
-      </ul>
-    </section>
+            {uno.manual && (
+              <button className={`boton ${uno.sinBoton && !uno.ok ? 'lleno' : ''}`} onClick={() => marcar(uno.k)}>
+                {uno.ok ? 'Desmarcar' : 'Ya lo hice'}
+              </button>
+            )}
+            {uno.ayuda && !uno.ok && (
+              <button className="boton" onClick={() => grabadora.abrir({ cual: 'app' }).catch(() => {})}>
+                Ajustes de la app
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="portada">
+            <span className="cuadradito grande" style={{ background: `var(--${colorBlindaje(faltan, faltanClave)})` }}>
+              <IconoEscudo ok={!faltan} />
+            </span>
+            <h3>{faltan ? `${items.length - faltan} de ${items.length} listas` : 'Todo prendido'}</h3>
+            <p>
+              {!faltan
+                ? 'Lo único que la frena es que la detengas vos, o "Forzar detención" en los ajustes de Android.'
+                : faltanClave
+                  ? 'Sin las protecciones clave, la grabación puede cortarse.'
+                  : 'Lo clave está. Lo que falta la hace todavía más difícil de frenar.'}
+            </p>
+          </div>
+          {grupo('Clave', items.filter((i) => i.clave))}
+          {grupo('Refuerzos', items.filter((i) => !i.clave && !i.manual))}
+          {grupo(`Propio de ${p.fabricante}`, items.filter((i) => i.manual), 'Estos no se pueden comprobar solos: los marcás vos.')}
+        </>
+      )}
+    </Hoja>
   );
 }

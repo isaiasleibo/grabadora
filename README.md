@@ -4,14 +4,22 @@ Grabadora de voz para Android (Capacitor + React) que no se detiene hasta que la
 pares vos: sigue con la pantalla apagada, con la app cerrada, si Android la mata,
 si se cae, si se actualiza y si reiniciás el teléfono.
 
+## Instalarla
+
+Bajá `grabadora.apk` de la [última versión](https://github.com/isaiasleibo/grabadora/releases/latest)
+en un Android 7 o más nuevo y abrilo (la primera vez, Android pide permiso para
+instalar desde ahí).
+
+## Compilarla
+
 ```
 npm install
 ./build-apk.sh                # deja grabadora.apk firmado en la raíz
 adb install -r grabadora.apk  # con el teléfono por USB
 ```
 
-Después de instalar: abrila y completá la sección **Blindaje** hasta que diga
-"todo prendido". Cada ítem explica qué hace y tiene el botón que lleva al ajuste.
+Después de instalar: abrila y completá **Ajustes → Blindaje** hasta que diga
+"Todo prendido". Cada ítem explica qué hace y tiene el botón que lleva al ajuste.
 
 ## Cómo está armada
 
@@ -30,8 +38,8 @@ android/…/nucleo/
   Avisos.java              notificaciones
 ```
 
-La única forma de que la app deje de grabar es el botón **Mantené apretado
-para detener**, que pone `activa = false`. Mientras siga en `true`, todos los
+La única forma de que la app deje de grabar es mantener apretado 2 segundos
+el botón rojo de detener, que pone `activa = false`. Mientras siga en `true`, todos los
 mecanismos de abajo trabajan para que vuelva a grabar.
 
 **Pausar / Reanudar** se hace solo desde la app (la notificación no tiene
@@ -40,6 +48,19 @@ blindaje sigue andando y reanudar es instantáneo, pero no se escribe nada. La
 pausa se guarda en `Estado` (sobrevive a que Android mate el proceso), la
 notificación pasa a decir **"Grabación en pausa"** y el reloj no cuenta el
 tiempo pausado.
+
+## La interfaz
+
+Estilo iPhone, con los mismos valores que Contame (`src/styles.css`). Tres
+pestañas (Grabar, Grabaciones, Ajustes) y todo lo demás en hojas que suben desde
+abajo. Las piezas compartidas (hoja, alerta, grupo, fila) están en `src/ui.jsx`.
+
+**NoteX es opcional**: se conecta en Ajustes con la API key. Sin conectarlo no
+aparece en ninguna otra pantalla (ni filtro, ni etiquetas) ni se le consulta nada.
+
+**Notificaciones** (Ajustes): la de "Entrada de sonido" y la de "se frenó" se
+prenden y apagan en la app. La fija de "Grabando" la exige Android: solo se oculta
+desde sus ajustes (la fila lleva ahí), y ocultarla no corta la grabación.
 
 ## Qué la protege de qué
 
@@ -83,7 +104,7 @@ Audio exportado: AAC 32 kHz mono válido, sin errores al decodificar.
 - **"Forzar detención"** en los ajustes de Android, o desinstalar: Android cancela
   alarmas y jobs y no deja que nada la despierte hasta que la abras de nuevo
   (al abrirla retoma sola). Además **apaga el guardián de accesibilidad**: hay
-  que volver a prenderlo desde Blindaje.
+  que volver a prenderlo desde Ajustes → Blindaje.
 - Mientras el teléfono está apagado, no graba (retoma al encender).
 - El indicador verde del micrófono y la notificación fija aparecen siempre: es
   una exigencia de Android para usar el micrófono en segundo plano.

@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Lo que se ve detrás del reloj cuando el WebView no llega hasta arriba. -->
+        <item name="android:windowBackground">@color/fondo</item>
     </style>
 
 

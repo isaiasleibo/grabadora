@@ -3,7 +3,7 @@
   "appName": "Grabadora",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#0e1215"
+    "backgroundColor": "#141519"
   },
   "server": {
     "androidScheme": "https"

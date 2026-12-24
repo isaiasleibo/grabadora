@@ -86,7 +86,7 @@ export function usePull(ref, onRefresh) {
     // "Arriba de todo" es a menos de un pixel: el scroll queda a veces en fracciones.
     const arriba = () => window.scrollY < 1;
     // Un toque adentro de un modal o de la barra de "sonando" no es el gesto.
-    const fuera = (e) => e.target.closest?.('.velo, .sonando, .navegacion, .barra');
+    const fuera = (e) => e.target.closest?.('.velo, .sonando, .navegacion');
 
     const empezar = (e) => {
       if (g.current.cargando || e.touches.length !== 1 || !arriba() || fuera(e)) return;
