@@ -1,7 +1,7 @@
 {
   "name": "grabadora",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "module",
   "description": "Grabadora de voz para Android que no se detiene hasta que la pares.",
   "scripts": {

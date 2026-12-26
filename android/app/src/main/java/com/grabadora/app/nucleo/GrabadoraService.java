@@ -162,8 +162,7 @@ public class GrabadoraService extends Service {
             }
         };
         IntentFilter f = new IntentFilter(Intent.ACTION_SHUTDOWN);
-        f.addAction("android.intent.action.QUICKBOOT_POWEROFF");
-        ContextCompat.registerReceiver(this, apagado, f, ContextCompat.RECEIVER_EXPORTED);
+        ContextCompat.registerReceiver(this, apagado, f, ContextCompat.RECEIVER_NOT_EXPORTED);
         getSystemService(android.media.AudioManager.class).registerAudioDeviceCallback(alCambiarDispositivos, h);
     }
 

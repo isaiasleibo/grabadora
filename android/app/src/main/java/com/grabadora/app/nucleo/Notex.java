@@ -63,6 +63,9 @@ public final class Notex {
 
     /* ---------- la key ---------- */
 
+    /** Conectar, desconectar y guardar lo sincronizado, de a uno. */
+    private static final Object CUENTA = new Object();
+
     private static SharedPreferences p(Context c) {
         return c.getApplicationContext().getSharedPreferences("notex", Context.MODE_PRIVATE);
     }
@@ -82,14 +85,19 @@ public final class Notex {
         JSONObject r = pedir("GET", "/v1/user/profile", key, null);
         JSONObject d = r.optJSONObject("data");
         String nombre = d != null ? d.optString("name", d.optString("email", "tu cuenta")) : "tu cuenta";
-        p(c).edit().putString("key", key).putString("cuenta", nombre).apply();
+        synchronized (CUENTA) {
+            if (!key.equals(key(c))) archivoNotas(c).delete();
+            p(c).edit().putString("key", key).putString("cuenta", nombre).commit();
+        }
         retomar(c); // si quedó algo procesándose de antes de desconectar
         return nombre;
     }
 
     public static void desconectar(Context c) {
-        p(c).edit().clear().apply();
-        archivoNotas(c).delete(); // las notas de esa cuenta
+        synchronized (CUENTA) {
+            p(c).edit().clear().commit();
+            archivoNotas(c).delete(); // las notas de esa cuenta
+        }
     }
 
     /* ---------- el estado de cada grabación ---------- */
@@ -257,7 +265,10 @@ public final class Notex {
     }
 
     private static void mandarArchivo(String destino, File f, JSONObject cabeceras, String id) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(destino).openConnection();
+        URL url = new URL(destino);
+        if (!"https".equalsIgnoreCase(url.getProtocol())) throw new IllegalStateException("NoteX no dio dónde subir el archivo");
+        HttpURLConnection h = (HttpURLConnection) url.openConnection();
+        h.setInstanceFollowRedirects(false);
         h.setRequestMethod("PUT");
         h.setDoOutput(true);
         h.setConnectTimeout(30_000);
@@ -378,7 +389,11 @@ public final class Notex {
                 .put("audio", n.optString("audio_url", "")));
         }
         try {
-            Estado.escribir(archivoNotas(c), todas.toString());
+            synchronized (CUENTA) {
+                // Si mientras tanto se cambió de cuenta, esta lista ya no va.
+                if (!k.equals(key(c))) return;
+                Estado.escribir(archivoNotas(c), todas.toString());
+            }
         } catch (Exception ex) {
             Log.w(TAG, "notas de NoteX", ex);
         }

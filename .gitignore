@@ -4,3 +4,4 @@ dist
 android/keystore.properties
 android/*.keystore
 android/*.jks
+CLAUDE.local.md
